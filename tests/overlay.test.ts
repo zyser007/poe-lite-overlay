@@ -65,6 +65,9 @@ const STATS: StatsApiResponse = {
         { id: "implicit.stat_2901986750", text: "+#% to all Elemental Resistances", type: "implicit" },
         { id: "implicit.stat_4220027924", text: "+#% to Cold Resistance", type: "implicit" },
         { id: "implicit.stat_2923486259", text: "+#% to Chaos Resistance", type: "implicit" },
+        { id: "implicit.stat_1792283443|2", text: "Area is influenced by The Elder", type: "implicit" },
+        { id: "implicit.stat_1792283443|1", text: "Area is influenced by The Shaper", type: "implicit" },
+        { id: "implicit.stat_2696470877", text: "Area is Influenced by the Originator's Memories", type: "implicit" },
       ],
     },
     {
@@ -821,6 +824,46 @@ describe("base types", () => {
     expect(q.query.type).toEqual({ option: "Map", discriminator: "map" });
     expect(q.query.filters).toMatchObject({ map_filters: { filters: { map_tier: { min: 16, max: 16 } } } });
     expect((q.query.filters as any).misc_filters).toBeUndefined();
+  });
+
+  // Real copy (Covens): with the implicit off it was priced as a plain T16 (2c), not ~20c.
+  const ORIGINATOR_MAP = `Item Class: Maps\nRarity: Normal\nMap (Tier 16)\n--------\nItem Level: 85\n--------\nMonster Level: 83\n--------\n{ Implicit Modifier }\nArea is Influenced by the Originator's Memories — Unscalable Value\n--------\nTravel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once. \n`;
+  const PLAIN_MAP = `Item Class: Maps\nRarity: Normal\nMap (Tier 16)\n--------\nItem Level: 85\n--------\nMonster Level: 83\n--------\nTravel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once. \n`;
+
+  it("an influenced map searches its influence", () => {
+    const bases = buildBaseTypeIndex(DISC_ITEMS);
+    for (const [text, id] of [
+      [ORIGINATOR_MAP, "implicit.stat_2696470877"],
+      [ORIGINATOR_MAP.replace("Area is Influenced by the Originator's Memories", "Area is influenced by The Elder"), "implicit.stat_1792283443"],
+    ]) {
+      const item = parseItemText(text, "poe1")!;
+      const t = resolveTradeType(bases, item.typeLine, true);
+      const state = createSearchState(item, t.type, matchMods(index, item), CATEGORIES, t.disc);
+      expect(state.mapInfluence).toBeUndefined();
+      const q = buildQuery(state, "securable");
+      const stats = q.query.stats as { type: string; filters: { id: string }[] }[];
+      expect(stats).toHaveLength(1);
+      expect(stats[0].type).toBe("and");
+      expect(stats[0].filters.map((f) => f.id)).toEqual([id]);
+    }
+  });
+
+  it("a plain map leaves influenced maps out (and can ask for them)", () => {
+    const item = parseItemText(PLAIN_MAP, "poe1")!;
+    const t = resolveTradeType(buildBaseTypeIndex(DISC_ITEMS), item.typeLine, true);
+    const state = createSearchState(item, t.type, matchMods(index, item), CATEGORIES, t.disc);
+    expect(state.mapInfluence).toBe("no");
+    // Live: the stat id alone in a "not" group excluded nothing; each option must be listed.
+    const influences = [
+      { id: "implicit.stat_1792283443", value: { option: 1 } },
+      { id: "implicit.stat_1792283443", value: { option: 2 } },
+      { id: "implicit.stat_2696470877" },
+    ];
+    expect(buildQuery(state, "securable").query.stats).toEqual([{ type: "not", filters: influences }]);
+    state.mapInfluence = "yes";
+    expect(buildQuery(state, "securable").query.stats).toEqual([{ type: "count", value: { min: 1 }, filters: influences }]);
+    state.mapInfluence = "any";
+    expect(buildQuery(state, "securable").query.stats).toBeUndefined();
   });
 
   it("a blueprint is searched by area level and total wings, not its magic mods", () => {
