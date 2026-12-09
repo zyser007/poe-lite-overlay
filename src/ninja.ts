@@ -227,7 +227,7 @@ export async function ninjaUniquePrice(
 }
 
 /**
- * Unique name -> icon URL for the item class (for the "which unique is it?" picker).
+ * Unique name -> icon URL (on GGG's image CDN) for the item class, for the picker.
  * poe.ninja lists only uniques someone is selling in that league; for the `wanted` names it
  * lacks (e.g. nobody sells Dreadsurge in a new league), Standard usually still has the icon.
  */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, pickPair, type Getter } from "../src/ninja";
 import { parseItemText, parseModHeader, stripRanges } from "../src/parser";
+import { wikiDropEnabled, wikiUniquesUrl } from "../src/wiki";
 import { RateLimiter, RateLimitedError, parseRestriction, parseRules } from "../src/ratelimit";
 import {
   broadMin,
@@ -626,6 +627,33 @@ describe("poe.ninja", () => {
     urls.length = 0;
     await ninjaUniqueIcons(get, "poe1", "LeagueD", "One Hand Axes", ["Dreadarc"]);
     expect(urls.filter((u) => u.includes("Standard"))).toEqual([]);
+  });
+});
+
+describe("wiki", () => {
+  it("asks the Cargo API for the uniques on a base", () => {
+    const url = new URL(wikiUniquesUrl("poe1", "Cleaver"));
+    expect(url.origin + url.pathname).toBe("https://www.poewiki.net/w/api.php");
+    expect(url.searchParams.get("where")).toBe('items.base_item="Cleaver" AND items.rarity="Unique"');
+    expect(wikiUniquesUrl("poe2", "Gold Amulet")).toMatch(/^https:\/\/www\.poe2wiki\.net\/w\/api\.php\?/);
+  });
+
+  it("reads which uniques still drop, unescaped and de-duplicated", async () => {
+    // Shape of a real poewiki.net answer.
+    const get = (async () => ({
+      cargoquery: [
+        { title: { name: "Dreadarc", "drop enabled": "1" } },
+        { title: { name: "Dreadsurge", "drop enabled": "0" } },
+        { title: { name: "Aul&#039;s Uprising", "drop enabled": "0" } },
+        { title: { name: "Aul&#039;s Uprising", "drop enabled": "1" } },
+      ],
+    })) as Getter;
+    const u = await wikiDropEnabled(get, "poe1", "Cleaver");
+    expect([...u]).toEqual([
+      ["Dreadarc", true],
+      ["Dreadsurge", false],
+      ["Aul's Uprising", true],
+    ]);
   });
 });
 

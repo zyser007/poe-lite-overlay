@@ -23,7 +23,12 @@ const BROWSER_ARGS: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --in-process-gpu";
 
 /// Only these URL prefixes may be requested through the backend.
-const ALLOWED_API: [&str; 2] = ["https://www.pathofexile.com/api/", "https://poe.ninja/"];
+const ALLOWED_API: [&str; 4] = [
+    "https://www.pathofexile.com/api/",
+    "https://poe.ninja/",
+    "https://www.poewiki.net/w/api.php?",
+    "https://www.poe2wiki.net/w/api.php?",
+];
 const ALLOWED_OPEN: [&str; 2] = [
     "https://www.pathofexile.com/trade/",
     "https://www.pathofexile.com/trade2/",

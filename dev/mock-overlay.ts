@@ -149,6 +149,13 @@ mockIPC(
     if (url.includes("poe.ninja") && url.includes("UniqueAccessory"))
       // The league lists only some (nobody sells the rest); Standard has them all.
       return json({ lines: (url.includes("league=Standard") ? ONYX_UNIQUES : ONYX_UNIQUES.slice(0, 5)).map((name) => ({ name, baseType: "Onyx Amulet", chaosValue: 50, icon: OMEN })) });
+    // The wiki: one unique that no longer drops.
+    if (url.includes("poewiki.net/w/api.php"))
+      return json({
+        cargoquery: ONYX_UNIQUES.map((name, i) => ({
+          title: { name: name.replace(/'/g, "&#039;"), "drop enabled": i === 1 ? "0" : "1" },
+        })),
+      });
     if (url.includes("/data/leagues")) return json({ result: [{ id: "Covens" }, { id: "Standard" }] });
     if (url.includes("/data/filters")) return json(filters);
     if (url.includes("/data/static"))

@@ -5,6 +5,7 @@ import { t } from "./i18n";
 import { loadCurrency, loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, type Getter, type NinjaPrice } from "./ninja";
 import type { Game, ParsedItem } from "./parser";
 import { RateLimiter } from "./ratelimit";
+import { wikiDropEnabled } from "./wiki";
 import {
   buildBaseTypeIndex,
   buildStatIndex,
@@ -33,7 +34,7 @@ interface HttpResponse {
   body: string;
 }
 
-type Kind = "search" | "fetch" | "exchange" | "data" | "ninja";
+type Kind = "search" | "fetch" | "exchange" | "data" | "ninja" | "wiki";
 
 // Conservative defaults until the first response tells us the real limits.
 const limiter = new RateLimiter({
@@ -48,6 +49,7 @@ const limiter = new RateLimiter({
   ],
   data: [{ hits: 6, periodSec: 10 }],
   ninja: [{ hits: 10, periodSec: 10 }],
+  wiki: [{ hits: 4, periodSec: 10 }],
 });
 
 export class ApiError extends Error {}
@@ -74,6 +76,7 @@ async function request<T>(kind: Kind, method: "GET" | "POST", url: string, body?
 }
 
 export const ninjaGet: Getter = <T>(url: string) => request<T>("ninja", "GET", url);
+const wikiGet: Getter = <T>(url: string) => request<T>("wiki", "GET", url);
 
 /** League ids from the trade site (current temp league first). */
 export async function loadLeagues(game: Game): Promise<string[]> {
@@ -195,18 +198,50 @@ export function logPriceCheck(entry: Record<string, unknown>) {
   }
 }
 
-/** Icons of the uniques of an item class, from poe.ninja (empty on failure). */
-export async function getUniqueIcons(
+export interface UniqueInfo {
+  /** Art on GGG's CDN, via poe.ninja. */
+  icon?: string;
+  /** From the wiki; false for uniques that no longer drop. Unknown if the wiki is unreachable. */
+  dropEnabled?: boolean;
+}
+
+// Wiki answers change only with patches: keep them for the app's lifetime.
+const wikiCache = new Map<string, Promise<Map<string, boolean>>>();
+
+async function dropStatus(game: Game, baseType: string): Promise<Map<string, boolean>> {
+  const key = `${game}|${baseType}`;
+  let pending = wikiCache.get(key);
+  if (!pending) {
+    pending = wikiDropEnabled(wikiGet, game, baseType);
+    wikiCache.set(key, pending);
+  }
+  try {
+    return await pending;
+  } catch {
+    wikiCache.delete(key); // try again next time
+    return new Map();
+  }
+}
+
+/** Art (poe.ninja) and drop status (wiki) of the picker's uniques; either may be missing. */
+export async function getUniqueInfo(
   game: Game,
   league: string,
   itemClass: string,
-  wanted: string[] = [],
-): Promise<Map<string, string>> {
-  try {
-    return await ninjaUniqueIcons(ninjaGet, game, league, itemClass, wanted);
-  } catch {
-    return new Map();
+  baseType: string,
+  names: string[],
+): Promise<Map<string, UniqueInfo>> {
+  const [icons, drops] = await Promise.all([
+    ninjaUniqueIcons(ninjaGet, game, league, itemClass, names).catch(() => new Map<string, string>()),
+    dropStatus(game, baseType),
+  ]);
+  const out = new Map<string, UniqueInfo>();
+  for (const name of names) {
+    const icon = icons.get(name);
+    const dropEnabled = drops.get(name);
+    out.set(name, { ...(icon ? { icon } : {}), ...(dropEnabled !== undefined ? { dropEnabled } : {}) });
   }
+  return out;
 }
 
 /** poe.ninja price for currency-like items and uniques; undefined when poe.ninja has none. */

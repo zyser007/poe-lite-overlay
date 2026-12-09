@@ -63,6 +63,7 @@ const DICT = {
   selectItem: { th: "เลือกไอเทม", en: "Select item" },
   selectItemHint: { th: "ยังไม่ได้ identify — เลือกว่าเป็น unique ตัวไหน", en: "Unidentified — pick which unique it is" },
   pickAnother: { th: "⇄ เลือก unique ตัวอื่น", en: "⇄ Pick another unique" },
+  noLongerDrops: { th: "ดรอปไม่ได้แล้ว", en: "No longer drops" },
 
   // ---- estimate ----
   estimate: { th: "ราคาประเมิน", en: "Estimated price" },

@@ -4,13 +4,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   getCurrency,
   getNinjaPrice,
-  getUniqueIcons,
+  getUniqueInfo,
   loadGameData,
   logPriceCheck,
   searchExchange,
   searchListings,
   type GameData,
   type SearchResult,
+  type UniqueInfo,
 } from "./api";
 import type { NinjaPrice } from "./ninja";
 import { parseItemText, type Game, type ParsedItem } from "./parser";
@@ -66,8 +67,8 @@ interface Session {
   dirty: boolean;
   /** Unidentified unique: the uniques that exist on this base (the user picks one). */
   candidates?: string[];
-  /** poe.ninja icons for the candidates, by name. */
-  uniqueIcons?: Map<string, string>;
+  /** Art (poe.ninja) and drop status (wiki) for the candidates, by name. */
+  uniqueInfo?: Map<string, UniqueInfo>;
   /** The "Select item" grid is on screen. */
   picking?: boolean;
 }
@@ -198,7 +199,7 @@ function prepareSearch(s: Session) {
 }
 
 async function loadPickerIcons(s: Session) {
-  s.uniqueIcons = await getUniqueIcons(s.game, s.league, s.item.itemClass ?? "", s.candidates ?? []);
+  s.uniqueInfo = await getUniqueInfo(s.game, s.league, s.item.itemClass ?? "", s.item.typeLine, s.candidates ?? []);
   if (session === s && s.picking && !settings) renderPicker();
 }
 
@@ -223,14 +224,15 @@ function renderPicker() {
   if (!s?.candidates) return;
   const grid = h("div", { class: "pick-grid" });
   for (const name of s.candidates) {
-    const icon = s.uniqueIcons?.get(name);
+    const info = s.uniqueInfo?.get(name);
+    const retired = info?.dropEnabled === false;
     grid.append(
       h(
         "button",
-        { class: "pick-tile", title: name, onclick: () => pickUnique(name) },
-        icon ? h("img", { class: "pick-icon", src: icon, alt: "" }) : h("div", { class: "pick-icon" }),
+        { class: retired ? "pick-tile retired" : "pick-tile", title: name, onclick: () => pickUnique(name) },
+        info?.icon ? h("img", { class: "pick-icon", src: info.icon, alt: "" }) : h("div", { class: "pick-icon" }),
         h("div", { class: "pick-name" }, name),
-        h("div", { class: "pick-base" }, s.item.typeLine),
+        h("div", { class: "pick-base" }, retired ? t("noLongerDrops") : s.item.typeLine),
       ),
     );
   }

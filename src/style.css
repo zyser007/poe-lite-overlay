@@ -985,6 +985,15 @@ select.rarity-select:focus {
   background: #1d1a17;
 }
 
+/* Uniques that no longer drop: still pickable, but quieter. */
+.pick-tile.retired {
+  opacity: 0.6;
+}
+
+.pick-tile.retired:hover {
+  opacity: 1;
+}
+
 .pick-icon {
   width: 48px;
   height: 48px;
