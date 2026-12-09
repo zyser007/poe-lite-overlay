@@ -823,7 +823,8 @@ describe("base types", () => {
     const q = buildQuery(createSearchState(item, t.type, [], CATEGORIES, t.disc), "securable");
     expect(q.query.type).toEqual({ option: "Map", discriminator: "map" });
     expect(q.query.filters).toMatchObject({ map_filters: { filters: { map_tier: { min: 16, max: 16 } } } });
-    expect((q.query.filters as any).misc_filters).toBeUndefined();
+    // No item level; only uncorrupted maps (corrupted ones sell cheaper).
+    expect((q.query.filters as any).misc_filters.filters).toEqual({ corrupted: { option: "false" } });
   });
 
   // Real copy (Covens): with the implicit off it was priced as a plain T16 (2c), not ~20c.

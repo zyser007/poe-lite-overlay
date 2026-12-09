@@ -345,8 +345,10 @@ export function createSearchState(
     props.push(prop("storedExp", "Stored Experience", item.storedExperience, true));
 
   const category = categoryFor(item, knownCategories);
-  const corrupted: Tri =
-    item.rarity === "Unique" || item.rarity === "Gem" ? (item.corrupted ? "yes" : "no") : item.corrupted ? "yes" : "any";
+  // Corrupted maps can't be rolled or upgraded any more and sell cheaper (live, Covens: an
+  // Originator T16 from 19c corrupted vs 25c not), so an uncorrupted map compares with its kind.
+  const pinCorruption = item.rarity === "Unique" || item.rarity === "Gem" || item.itemClass === "Maps";
+  const corrupted: Tri = item.corrupted ? "yes" : pinCorruption ? "no" : "any";
 
   const state: SearchState = {
     game: item.game,
