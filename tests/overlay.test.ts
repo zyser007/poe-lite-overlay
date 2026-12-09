@@ -830,39 +830,43 @@ describe("base types", () => {
   const ORIGINATOR_MAP = `Item Class: Maps\nRarity: Normal\nMap (Tier 16)\n--------\nItem Level: 85\n--------\nMonster Level: 83\n--------\n{ Implicit Modifier }\nArea is Influenced by the Originator's Memories — Unscalable Value\n--------\nTravel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once. \n`;
   const PLAIN_MAP = `Item Class: Maps\nRarity: Normal\nMap (Tier 16)\n--------\nItem Level: 85\n--------\nMonster Level: 83\n--------\nTravel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once. \n`;
 
-  it("an influenced map searches its influence", () => {
-    const bases = buildBaseTypeIndex(DISC_ITEMS);
-    for (const [text, id] of [
-      [ORIGINATOR_MAP, "implicit.stat_2696470877"],
-      [ORIGINATOR_MAP.replace("Area is Influenced by the Originator's Memories", "Area is influenced by The Elder"), "implicit.stat_1792283443"],
-    ]) {
-      const item = parseItemText(text, "poe1")!;
-      const t = resolveTradeType(bases, item.typeLine, true);
-      const state = createSearchState(item, t.type, matchMods(index, item), CATEGORIES, t.disc);
-      expect(state.mapInfluence).toBeUndefined();
-      const q = buildQuery(state, "securable");
-      const stats = q.query.stats as { type: string; filters: { id: string }[] }[];
-      expect(stats).toHaveLength(1);
-      expect(stats[0].type).toBe("and");
-      expect(stats[0].filters.map((f) => f.id)).toEqual([id]);
-    }
+  // Live: a stat id alone in a "not" group excluded nothing; each option must be listed.
+  const SHAPER = { id: "implicit.stat_1792283443", value: { option: 1 } };
+  const ELDER = { id: "implicit.stat_1792283443", value: { option: 2 } };
+  const ORIGINATOR = { id: "implicit.stat_2696470877" };
+  const mapState = (text: string) => {
+    const item = parseItemText(text, "poe1")!;
+    const t = resolveTradeType(buildBaseTypeIndex(DISC_ITEMS), item.typeLine, true);
+    return createSearchState(item, t.type, matchMods(index, item), CATEGORIES, t.disc);
+  };
+
+  it("an Originator map: its influence, and no Shaper/Elder", () => {
+    const state = mapState(ORIGINATOR_MAP);
+    expect(state.noOtherInfluence).toBe(true);
+    expect(buildQuery(state, "securable").query.stats).toEqual([
+      { type: "and", filters: [{ id: "implicit.stat_2696470877", disabled: false }] },
+      { type: "not", filters: [SHAPER, ELDER] },
+    ]);
+    state.noOtherInfluence = false;
+    expect(buildQuery(state, "securable").query.stats).toEqual([
+      { type: "and", filters: [{ id: "implicit.stat_2696470877", disabled: false }] },
+    ]);
   });
 
-  it("a plain map leaves influenced maps out (and can ask for them)", () => {
-    const item = parseItemText(PLAIN_MAP, "poe1")!;
-    const t = resolveTradeType(buildBaseTypeIndex(DISC_ITEMS), item.typeLine, true);
-    const state = createSearchState(item, t.type, matchMods(index, item), CATEGORIES, t.disc);
-    expect(state.mapInfluence).toBe("no");
-    // Live: the stat id alone in a "not" group excluded nothing; each option must be listed.
-    const influences = [
-      { id: "implicit.stat_1792283443", value: { option: 1 } },
-      { id: "implicit.stat_1792283443", value: { option: 2 } },
-      { id: "implicit.stat_2696470877" },
-    ];
-    expect(buildQuery(state, "securable").query.stats).toEqual([{ type: "not", filters: influences }]);
-    state.mapInfluence = "yes";
-    expect(buildQuery(state, "securable").query.stats).toEqual([{ type: "count", value: { min: 1 }, filters: influences }]);
-    state.mapInfluence = "any";
+  it("an Originator + Elder map: both influences, and no Shaper", () => {
+    const text = ORIGINATOR_MAP.replace(
+      "Area is Influenced by the Originator's Memories — Unscalable Value",
+      "Area is influenced by The Elder — Unscalable Value\nArea is Influenced by the Originator's Memories — Unscalable Value",
+    );
+    const stats = buildQuery(mapState(text), "securable").query.stats as { type: string; filters: unknown[] }[];
+    expect(stats[0].filters).toHaveLength(2);
+    expect(stats[1]).toEqual({ type: "not", filters: [SHAPER] });
+  });
+
+  it("a plain map leaves every influenced map out", () => {
+    const state = mapState(PLAIN_MAP);
+    expect(buildQuery(state, "securable").query.stats).toEqual([{ type: "not", filters: [SHAPER, ELDER, ORIGINATOR] }]);
+    state.noOtherInfluence = false;
     expect(buildQuery(state, "securable").query.stats).toBeUndefined();
   });
 

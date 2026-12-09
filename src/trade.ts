@@ -121,14 +121,21 @@ export const PRICE_OPTIONS: Record<Game, { id: string | null; label: TKey }[]> =
 // PoE1 map influence implicits (/api/trade/data/stats). "Area is influenced by The Shaper"
 // and "... The Elder" are one option stat; a "not" group needs each option spelled out
 // (the id alone excludes nothing), checked against the live trade site.
+// A map can carry the Originator's influence and Shaper's/Elder's at once.
 const MAP_SHAPER_ELDER = "implicit.stat_1792283443";
 const MAP_ORIGINATOR = "implicit.stat_2696470877";
 const MAP_INFLUENCE_IDS = new Set([MAP_SHAPER_ELDER, MAP_ORIGINATOR]);
-const MAP_INFLUENCE_FILTERS = [
-  { id: MAP_SHAPER_ELDER, value: { option: 1 } },
-  { id: MAP_SHAPER_ELDER, value: { option: 2 } },
-  { id: MAP_ORIGINATOR },
+const MAP_INFLUENCES: { name: string; statId: string; filter: { id: string; value?: { option: number } } }[] = [
+  { name: "Shaper", statId: `${MAP_SHAPER_ELDER}|1`, filter: { id: MAP_SHAPER_ELDER, value: { option: 1 } } },
+  { name: "Elder", statId: `${MAP_SHAPER_ELDER}|2`, filter: { id: MAP_SHAPER_ELDER, value: { option: 2 } } },
+  { name: "Originator", statId: MAP_ORIGINATOR, filter: { id: MAP_ORIGINATOR } },
 ];
+
+/** The map influences an item does not have ("Shaper", "Elder", "Originator"). */
+export function otherMapInfluences(mods: MatchedMod[]) {
+  const own = new Set(mods.map((m) => m.stat.id));
+  return MAP_INFLUENCES.filter((i) => !own.has(i.statId));
+}
 
 export interface SearchState {
   game: Game;
@@ -155,10 +162,11 @@ export interface SearchState {
   /** "yes" = only unidentified copies (the trade site's Identified: No). */
   unidentified: Tri;
   /**
-   * PoE1 maps without an influence implicit: "no" = only plain maps (default), "yes" = only
-   * Shaper/Elder/Originator ones. Unset for influenced maps, whose implicit is searched instead.
+   * PoE1 maps: leave out maps with an influence this one lacks (default on). A plain map
+   * then finds only plain maps, an Originator map only Originator maps without Shaper/Elder.
+   * Unset for other items.
    */
-  mapInfluence?: Tri;
+  noOtherInfluence?: boolean;
   mods: MatchedMod[];
   props: PropFilter[];
   mode: MatchMode;
@@ -288,8 +296,7 @@ export function createSearchState(
   // "Area is influenced by The Elder") define what the item *is*, so they are always searched.
   for (const m of mods) if (m.stat.id.includes("|")) m.enabled = true;
   // A map's influence sets its price (an Originator T16 ~20c, a plain one ~2c).
-  const mapInfluenced = item.itemClass === "Maps" && mods.some((m) => MAP_INFLUENCE_IDS.has(m.stat.id.split("|")[0]));
-  if (mapInfluenced) for (const m of mods) if (MAP_INFLUENCE_IDS.has(m.stat.id.split("|")[0])) m.enabled = true;
+  if (item.itemClass === "Maps") for (const m of mods) if (MAP_INFLUENCE_IDS.has(m.stat.id.split("|")[0])) m.enabled = true;
 
   // ----- properties, in tooltip order -----
   const props: PropFilter[] = [];
@@ -354,7 +361,7 @@ export function createSearchState(
     ...(item.rarity === "Unique" ? { rarity: "unique" } : gear ? { rarity: "nonunique" } : {}),
     enchanted: heist ? (heistEnchant ? "yes" : "no") : "any",
     unidentified: item.identified ? "any" : "yes",
-    ...(item.itemClass === "Maps" && item.game === "poe1" && !mapInfluenced ? { mapInfluence: "no" as Tri } : {}),
+    ...(item.itemClass === "Maps" && item.game === "poe1" ? { noOtherInfluence: true } : {}),
     mods,
     props,
     // Exact match by default for everything (user preference); "Broad (-10%)" is one click away.
@@ -509,8 +516,8 @@ export function buildQuery(state: SearchState, status: Status): TradeQuery {
     });
   const statGroups: Record<string, unknown>[] = [];
   if (stats.length > 0) statGroups.push({ type: "and", filters: stats });
-  if (state.mapInfluence === "no") statGroups.push({ type: "not", filters: MAP_INFLUENCE_FILTERS });
-  if (state.mapInfluence === "yes") statGroups.push({ type: "count", value: { min: 1 }, filters: MAP_INFLUENCE_FILTERS });
+  const others = state.noOtherInfluence ? otherMapInfluences(state.mods) : [];
+  if (others.length > 0) statGroups.push({ type: "not", filters: others.map((i) => i.filter) });
   if (statGroups.length > 0) query.stats = statGroups;
 
   for (const p of state.props) {

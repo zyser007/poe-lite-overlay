@@ -28,6 +28,7 @@ import {
   formatValue,
   INDEXED_OPTIONS,
   PRICE_OPTIONS,
+  otherMapInfluences,
   RARITY_OPTIONS,
   sortRowsByBase,
   STATUS_OPTIONS,
@@ -793,8 +794,14 @@ function modLine(s: Session, m: MatchedMod): HTMLElement {
  * A three-state flag line (any / yes / no). `kind` gives the "yes" state the game's colour:
  * Corrupted in red, Foulborn in its magenta.
  */
-function triLine(value: Tri, labels: Record<Tri, string>, kind: "corrupted" | "foulborn" | "enchanted", onChange: (v: Tri) => void): HTMLElement {
-  const next: Record<Tri, Tri> = { any: "yes", yes: "no", no: "any" };
+function triLine(
+  value: Tri,
+  labels: Record<Tri, string>,
+  kind: "corrupted" | "foulborn" | "enchanted",
+  onChange: (v: Tri) => void,
+  cycle: Tri[] = ["any", "yes", "no"],
+): HTMLElement {
+  const next = (v: Tri) => cycle[(cycle.indexOf(v) + 1) % cycle.length];
   let current = value;
   const text = h("span", { class: "flag q", title: t("clickToToggle") });
   const paint = () => {
@@ -804,7 +811,7 @@ function triLine(value: Tri, labels: Record<Tri, string>, kind: "corrupted" | "f
   };
   paint();
   text.addEventListener("click", () => {
-    current = next[current];
+    current = next(current);
     paint();
     onChange(current);
     markDirty();
@@ -854,11 +861,17 @@ function evaluateFrame(s: Session): HTMLElement {
   }
 
   for (const p of state.props) lines.append(propLine(item, p));
-  // Plain maps: keep Shaper/Elder/Originator-influenced ones (pricier) out of the results.
-  if (state.mapInfluence !== undefined) {
-    lines.append(
-      triLine(state.mapInfluence, { any: "Influenced: Any", yes: "Influenced", no: "Not Influenced" }, "enchanted", (v) => (state.mapInfluence = v)),
-    );
+  // Maps: leave out ones with an influence this map lacks ("No Shaper / Elder" on an Originator map).
+  if (state.noOtherInfluence !== undefined) {
+    const others = otherMapInfluences(state.mods).map((i) => i.name);
+    if (others.length > 0) {
+      const plain = others.length === 3;
+      const on = plain ? "Not Influenced" : `No ${others.join(" / ")}`;
+      const off = plain ? "Influenced: Any" : `${others.join(" / ")}: Any`;
+      lines.append(
+        triLine(state.noOtherInfluence ? "no" : "any", { any: off, yes: off, no: on }, "enchanted", (v) => (state.noOtherInfluence = v === "no"), ["any", "no"]),
+      );
+    }
   }
   if (state.props.length > 0) lines.append(separatorLine(item));
   // Heist: clean blueprints/contracts are a different (pricier) market than enchanted ones.
