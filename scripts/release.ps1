@@ -91,7 +91,10 @@ git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/Cargo.lock
 git commit -m "Release v$Version"
 git tag "v$Version"
 git push origin HEAD --tags
+# Notes go through a file: Windows PowerShell mangles quotes in native arguments.
+$notesFile = Join-Path $out "notes.md"
 $notesText = if ($Notes) { $Notes } else { "v$Version" }
-gh release create "v$Version" --repo $Repo --title "v$Version" --notes $notesText `
+[IO.File]::WriteAllText($notesFile, $notesText, (New-Object Text.UTF8Encoding($false)))
+gh release create "v$Version" --repo $Repo --title "v$Version" --notes-file $notesFile `
   (Join-Path $out $fileName) (Join-Path $out "$fileName.sig") (Join-Path $out "latest.json")
 Write-Host "== done: https://github.com/$Repo/releases/tag/v$Version"
