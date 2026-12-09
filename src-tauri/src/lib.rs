@@ -563,7 +563,7 @@ pub fn run() {
         .user_agent(concat!(
             "PoeLiteOverlay/",
             env!("CARGO_PKG_VERSION"),
-            " (desktop price checker)"
+            " (desktop price checker; +https://github.com/zyser007/poe-lite-overlay)"
         ))
         .timeout(Duration::from_secs(15))
         .build()
