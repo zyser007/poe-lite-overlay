@@ -226,17 +226,38 @@ export async function ninjaUniquePrice(
   return { value, volume: line.listingCount, source: `poe.ninja ${type}` };
 }
 
-/** Unique name -> icon URL for the item class (for the "which unique is it?" picker). */
-export async function ninjaUniqueIcons(get: Getter, game: Game, league: string, itemClass: string): Promise<Map<string, string>> {
+/**
+ * Unique name -> icon URL for the item class (for the "which unique is it?" picker).
+ * poe.ninja lists only uniques someone is selling in that league; for the `wanted` names it
+ * lacks (e.g. nobody sells Dreadsurge in a new league), Standard usually still has the icon.
+ */
+export async function ninjaUniqueIcons(
+  get: Getter,
+  game: Game,
+  league: string,
+  itemClass: string,
+  wanted: string[] = [],
+): Promise<Map<string, string>> {
   const type = UNIQUE_TYPES[game].find(([re]) => re.test(itemClass))![1];
-  const data = await cached<UniqueOverview>(get, itemOverviewUrl(game, league, type));
   const icons = new Map<string, string>();
-  for (const l of data.lines) {
-    const icon = cdnImage(l.icon);
-    if (icon && !icons.has(l.name)) icons.set(l.name, icon);
+  const add = (data: UniqueOverview) => {
+    for (const l of data.lines) {
+      const icon = cdnImage(l.icon);
+      if (icon && !icons.has(l.name)) icons.set(l.name, icon);
+    }
+  };
+  add(await cached<UniqueOverview>(get, itemOverviewUrl(game, league, type)));
+  if (league !== STANDARD && wanted.some((n) => !icons.has(n))) {
+    try {
+      add(await cached<UniqueOverview>(get, itemOverviewUrl(game, STANDARD, type)));
+    } catch {
+      // The league's icons are still worth showing.
+    }
   }
   return icons;
 }
+
+const STANDARD = "Standard";
 
 /**
  * Rates for every currency id the trade site uses, in the base unit.

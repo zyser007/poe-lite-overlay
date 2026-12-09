@@ -198,7 +198,7 @@ function prepareSearch(s: Session) {
 }
 
 async function loadPickerIcons(s: Session) {
-  s.uniqueIcons = await getUniqueIcons(s.game, s.league, s.item.itemClass ?? "");
+  s.uniqueIcons = await getUniqueIcons(s.game, s.league, s.item.itemClass ?? "", s.candidates ?? []);
   if (session === s && s.picking && !settings) renderPicker();
 }
 

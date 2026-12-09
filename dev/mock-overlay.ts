@@ -147,7 +147,8 @@ mockIPC(
     if (url.includes("/data/items"))
       return json({ result: [{ id: "accessory", label: "Accessories", entries: [{ type: "Onyx Amulet" }, ...ONYX_UNIQUES.map((name) => ({ type: "Onyx Amulet", name, text: `${name} Onyx Amulet`, flags: { unique: true } }))] }] });
     if (url.includes("poe.ninja") && url.includes("UniqueAccessory"))
-      return json({ lines: ONYX_UNIQUES.slice(0, 5).map((name) => ({ name, baseType: "Onyx Amulet", chaosValue: 50, icon: OMEN })) });
+      // The league lists only some (nobody sells the rest); Standard has them all.
+      return json({ lines: (url.includes("league=Standard") ? ONYX_UNIQUES : ONYX_UNIQUES.slice(0, 5)).map((name) => ({ name, baseType: "Onyx Amulet", chaosValue: 50, icon: OMEN })) });
     if (url.includes("/data/leagues")) return json({ result: [{ id: "Covens" }, { id: "Standard" }] });
     if (url.includes("/data/filters")) return json(filters);
     if (url.includes("/data/static"))

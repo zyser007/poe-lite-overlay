@@ -196,9 +196,14 @@ export function logPriceCheck(entry: Record<string, unknown>) {
 }
 
 /** Icons of the uniques of an item class, from poe.ninja (empty on failure). */
-export async function getUniqueIcons(game: Game, league: string, itemClass: string): Promise<Map<string, string>> {
+export async function getUniqueIcons(
+  game: Game,
+  league: string,
+  itemClass: string,
+  wanted: string[] = [],
+): Promise<Map<string, string>> {
   try {
-    return await ninjaUniqueIcons(ninjaGet, game, league, itemClass);
+    return await ninjaUniqueIcons(ninjaGet, game, league, itemClass, wanted);
   } catch {
     return new Map();
   }

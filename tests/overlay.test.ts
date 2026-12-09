@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadRates, ninjaExchangePrice, ninjaUniquePrice, pickPair, type Getter } from "../src/ninja";
+import { loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, pickPair, type Getter } from "../src/ninja";
 import { parseItemText, parseModHeader, stripRanges } from "../src/parser";
 import { RateLimiter, RateLimitedError, parseRestriction, parseRules } from "../src/ratelimit";
 import {
@@ -605,6 +605,27 @@ describe("poe.ninja", () => {
     });
     const tabula = parseItemText(S.POE1_TABULA, "poe1")!;
     expect(await ninjaUniquePrice(get, "poe1", "LeagueB", tabula)).toMatchObject({ value: 4 });
+  });
+
+  it("takes picker icons the league lacks from Standard", async () => {
+    const urls: string[] = [];
+    const inner = fake({
+      "league=Standard&type=UniqueWeapon": {
+        lines: [
+          { name: "Dreadsurge", baseType: "Cleaver", icon: "/gen/image/surge.png" },
+          { name: "Dreadarc", baseType: "Cleaver", icon: "/gen/image/arc-old.png" },
+        ],
+      },
+      "type=UniqueWeapon": { lines: [{ name: "Dreadarc", baseType: "Cleaver", icon: "/gen/image/arc.png" }] },
+    });
+    const get = (async (url: string) => (urls.push(url), inner(url))) as Getter;
+    const icons = await ninjaUniqueIcons(get, "poe1", "LeagueC", "One Hand Axes", ["Dreadarc", "Dreadsurge"]);
+    expect(icons.get("Dreadarc")).toBe("https://web.poecdn.com/gen/image/arc.png");
+    expect(icons.get("Dreadsurge")).toBe("https://web.poecdn.com/gen/image/surge.png");
+    // Nothing missing: no second request.
+    urls.length = 0;
+    await ninjaUniqueIcons(get, "poe1", "LeagueD", "One Hand Axes", ["Dreadarc"]);
+    expect(urls.filter((u) => u.includes("Standard"))).toEqual([]);
   });
 });
 

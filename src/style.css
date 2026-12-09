@@ -951,10 +951,17 @@ select.rarity-select:focus {
   margin-bottom: 8px;
 }
 
+/* Three per row; a short last row (or just two uniques) stays centred. */
 .pick-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+}
+
+.pick-grid > .pick-tile {
+  flex: 0 0 calc((100% - 16px) / 3);
+  min-width: 0;
 }
 
 .pick-tile {
@@ -979,8 +986,8 @@ select.rarity-select:focus {
 }
 
 .pick-icon {
-  width: 36px;
-  height: 36px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
 }
 
