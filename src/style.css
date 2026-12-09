@@ -925,37 +925,224 @@ table.listings td.eye:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 6px 8px 10px;
+  padding: 8px 10px 12px;
+}
+
+.set-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
 }
 
 .settings h2 {
   margin: 0;
   font-family: var(--serif);
   font-variant: small-caps;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: normal;
   color: var(--accent);
 }
 
-.setting-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* One group of settings. */
+.set-card {
+  background: #151515;
+  border: 1px solid #262626;
+  border-radius: 6px;
+  padding: 4px 12px;
 }
 
-.setting-name {
-  min-width: 90px;
+.set-card-title {
+  padding: 6px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9d8a62;
+}
+
+/* label | controls, with an optional note under the controls */
+.set-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  padding: 8px 0;
+}
+
+/* A row with a single small control (switch): the label takes the free width. */
+.set-row.wide {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.set-row + .set-row {
+  border-top: 1px solid #222;
+}
+
+.set-label {
+  color: #cfcfcf;
+}
+
+.set-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.set-note {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.set-value {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.set-msg {
+  color: var(--up);
+}
+
+.set-msg.error {
+  color: var(--error);
+}
+
+/* Buttons: one height everywhere on this page. */
+.btn {
+  height: 28px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 4px;
+  border: 1px solid #4a4a4a;
+  background: #222;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: #6a6a6a;
+  background: #2a2a2a;
+}
+
+.btn.primary {
+  border-color: #8f7a4c;
+  background: #3a301d;
+  color: #f0dcae;
+}
+
+.btn.primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #4a3d24;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: #b8a06c;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.link-btn.back {
+  font-size: 13px;
+}
+
+/* Two-way choice (language). */
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: #0d0d0d;
+}
+
+.segmented button {
+  height: 24px;
+  min-width: 72px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button.active {
+  background: #3a301d;
+  color: #f0dcae;
+  font-weight: 600;
+}
+
+/* On/off switch. */
+.switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #4a4a4a;
+  border-radius: 11px;
+  background: #222;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.switch .knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #8a8a8a;
+  transition: left 0.15s, background 0.15s;
+}
+
+.switch.on {
+  border-color: #8f7a4c;
+  background: #5a4a2a;
+}
+
+.switch.on .knob {
+  left: 20px;
+  background: #f0dcae;
 }
 
 kbd.hotkey {
-  min-width: 150px;
-  padding: 4px 10px;
-  border: 1px solid #555;
-  border-radius: 3px;
-  background: #0c0c0c;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  background: #0b0b0b;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 26px;
   text-align: center;
   color: var(--text);
 }
@@ -972,21 +1159,6 @@ kbd.hotkey.capturing {
   }
 }
 
-.setting-hint {
-  color: var(--muted);
-}
-
-.setting-msg {
-  color: var(--up);
-}
-
-.setting-msg.error {
-  color: var(--error);
-}
-
-.settings .back {
-  align-self: flex-start;
-}
 
 /* rarity filter beside the header, in the outside column */
 .head-values {

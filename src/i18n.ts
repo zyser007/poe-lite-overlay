@@ -23,15 +23,19 @@ const DICT = {
 
   // ---- settings ----
   settings: { th: "ตั้งค่า", en: "Settings" },
-  hotkeyName: { th: "ปุ่มเช็คราคา", en: "Price check key" },
+  hotkeyName: { th: "ปุ่มลัด", en: "Hotkey" },
   languageName: { th: "ภาษา", en: "Language" },
   priceLogName: { th: "บันทึก log การเช็คราคา", en: "Price-check log" },
   priceLogHint: {
-    th: "เปิดไว้เมื่ออยากส่งปัญหาราคาผิดให้ผู้พัฒนา: เก็บไฟล์ไว้ในเครื่องเท่านั้น (%APPDATA%\\com.poelite.overlay\\) ปิดแล้วไฟล์จะถูกลบ",
-    en: "Turn on to report a wrong price: kept on this PC only (%APPDATA%\\com.poelite.overlay\\). Turning it off deletes the file.",
+    th: "เปิดเมื่อจะส่งปัญหาราคาผิดให้ผู้พัฒนา ไฟล์อยู่ในเครื่องนี้เท่านั้น และจะถูกลบเมื่อปิด",
+    en: "Turn on to report a wrong price. Kept on this PC only; deleted when turned off.",
   },
-  on: { th: "เปิด", en: "On" },
-  off: { th: "ปิด", en: "Off" },
+  keyLabel: { th: "เช็คราคา", en: "Price check" },
+  generalName: { th: "ทั่วไป", en: "General" },
+  versionName: { th: "เวอร์ชัน", en: "Version" },
+  troubleshootName: { th: "แก้ปัญหา", en: "Troubleshooting" },
+  updateTo: { th: "อัปเดตเป็น {v}", en: "Update to {v}" },
+  checking: { th: "กำลังตรวจสอบ…", en: "Checking…" },
   pressKey: { th: "กดปุ่มที่ต้องการ…", en: "Press a key…" },
   change: { th: "เปลี่ยน", en: "Change" },
   cancel: { th: "ยกเลิก", en: "Cancel" },
@@ -40,7 +44,6 @@ const DICT = {
   idleHint: { th: "ชี้เมาส์ที่ไอเทมในเกมแล้วกดปุ่มนี้เพื่อเช็คราคา", en: "Hover over an item in game and press this key to price check it." },
   hotkeySaved: { th: "บันทึกแล้ว ใช้ {key} เช็คราคาได้เลย", en: "Saved. Press {key} to price check." },
   backToPrices: { th: "← กลับไปหน้าราคา", en: "← Back to prices" },
-  versionLine: { th: "เวอร์ชัน {v}", en: "Version {v}" },
   checkUpdates: { th: "ตรวจสอบอัปเดต", en: "Check for updates" },
 
   // ---- hotkey problems ----
@@ -122,7 +125,6 @@ const DICT = {
   "price.divine": { th: "Divine Orb เท่านั้น", en: "Divine Orb only" },
 
   // ---- updates ----
-  updateAvailable: { th: "มีเวอร์ชันใหม่ {v} — คลิกเพื่ออัปเดต", en: "Version {v} is available — click to update" },
   updating: { th: "กำลังดาวน์โหลดอัปเดต…", en: "Downloading the update…" },
   upToDate: { th: "เป็นเวอร์ชันล่าสุดแล้ว", en: "You have the latest version." },
   updateFailed: { th: "อัปเดตไม่สำเร็จ: {msg}", en: "Update failed: {msg}" },

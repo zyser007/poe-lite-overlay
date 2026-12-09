@@ -521,9 +521,35 @@ async function applyHotkey(combo: string) {
   renderSettings();
 }
 
+/** A settings card: a small title, then rows. */
+function settingCard(title: string, ...rows: (HTMLElement | null)[]): HTMLElement {
+  return h("div", { class: "set-card" }, h("div", { class: "set-card-title" }, title), ...rows);
+}
+
+/** Label on the left, controls on the right; an optional note spans below. */
+function settingRow(label: string, controls: HTMLElement[], note?: HTMLElement | null, wide = false): HTMLElement {
+  return h(
+    "div",
+    { class: `set-row${wide ? " wide" : ""}` },
+    h("div", { class: "set-label" }, label),
+    h("div", { class: "set-controls" }, ...controls),
+    note ? h("div", { class: "set-note" }, note) : null,
+  );
+}
+
+function switchButton(on: boolean, label: string, onChange: (v: boolean) => void): HTMLElement {
+  const b = h("button", { class: `switch${on ? " on" : ""}`, title: label, onclick: () => onChange(!on) }, h("span", { class: "knob" }));
+  b.setAttribute("role", "switch");
+  b.setAttribute("aria-checked", String(on));
+  b.setAttribute("aria-label", label);
+  return b;
+}
+
 function renderSettings() {
   const st = settings;
   if (!st) return;
+
+  // --- hotkey ---
   const keyBox = h(
     "kbd",
     { class: `hotkey${st.capturing ? " capturing" : ""}` },
@@ -532,7 +558,7 @@ function renderSettings() {
   const change = h(
     "button",
     {
-      class: "search",
+      class: `btn${st.capturing ? "" : " primary"}`,
       onclick: () => {
         setCapturing(!st.capturing);
         st.message = undefined;
@@ -541,60 +567,66 @@ function renderSettings() {
     },
     st.capturing ? t("cancel") : t("change"),
   );
-  const reset = h(
-    "button",
-    { class: "search", disabled: hotkey === DEFAULT_HOTKEY && !st.capturing, onclick: () => void applyHotkey(DEFAULT_HOTKEY) },
-    t("defaultKey", { key: DEFAULT_HOTKEY }),
+  const reset =
+    hotkey !== DEFAULT_HOTKEY && !st.capturing
+      ? h("button", { class: "link-btn", onclick: () => void applyHotkey(DEFAULT_HOTKEY) }, t("defaultKey", { key: DEFAULT_HOTKEY }))
+      : null;
+  const hotkeyNote = h(
+    "span",
+    {},
+    st.message ? h("span", { class: `set-msg${st.message.error ? " error" : ""}` }, st.message.text) : st.capturing ? t("captureHint") : t("idleHint"),
+    reset ? " " : null,
+    reset,
   );
-  const hint = st.capturing
-    ? t("captureHint")
-    : t("idleHint");
-  const langButton = (l: Lang, label: string) =>
-    h("button", { class: `search lang${getLang() === l ? " dirty" : ""}`, onclick: () => void changeLanguage(l) }, label);
+
+  // --- language ---
+  const seg = h("div", { class: "segmented" });
+  for (const [l, label] of [
+    ["th", "ไทย"],
+    ["en", "English"],
+  ] as [Lang, string][]) {
+    seg.append(h("button", { class: getLang() === l ? "active" : "", onclick: () => void changeLanguage(l) }, label));
+  }
+
+  // --- version / update ---
   const update = st.update;
-  const updateRow = h(
-    "div",
-    { class: "setting-row" },
-    h("span", { class: "setting-name" }, t("versionLine", { v: appVersion || "?" })),
-    update?.available
-      ? h("button", { class: "search dirty", disabled: update.busy, onclick: () => void installUpdate() }, update.busy ? t("updating") : t("updateAvailable", { v: update.available }))
-      : h("button", { class: "search", disabled: update?.busy, onclick: () => void checkUpdate() }, t("checkUpdates")),
-  );
+  const updateBtn = update?.available
+    ? h("button", { class: "btn primary", disabled: update.busy, onclick: () => void installUpdate() }, update.busy ? t("updating") : t("updateTo", { v: update.available }))
+    : h("button", { class: "btn", disabled: update?.busy, onclick: () => void checkUpdate() }, update?.busy ? t("checking") : t("checkUpdates"));
+  const updateNote = update?.message ? h("span", { class: `set-msg${update.error ? " error" : ""}` }, update.message) : null;
+
+  // --- price log ---
+  const logNote = h("span", { title: "%APPDATA%\\com.poelite.overlay\\price-checks.jsonl" }, t("priceLogHint"));
+
+  const back = session
+    ? h(
+        "button",
+        {
+          class: "link-btn back",
+          onclick: () => {
+            if (st.capturing) setCapturing(false);
+            settings = null;
+            render();
+          },
+        },
+        t("backToPrices"),
+      )
+    : null;
+
   const body = h(
     "div",
     { class: "body" },
     h(
       "section",
       { class: "settings" },
-      h("h2", {}, t("settings")),
-      h("div", { class: "setting-row" }, h("span", { class: "setting-name" }, t("hotkeyName")), keyBox, change, reset),
-      h("div", { class: "setting-hint" }, hint),
-      st.message ? h("div", { class: `setting-msg${st.message.error ? " error" : ""}` }, st.message.text) : null,
-      h("div", { class: "setting-row" }, h("span", { class: "setting-name" }, t("languageName")), langButton("th", "ไทย"), langButton("en", "English")),
-      updateRow,
-      update?.message ? h("div", { class: `setting-msg${update.error ? " error" : ""}` }, update.message) : null,
-      h(
-        "div",
-        { class: "setting-row" },
-        h("span", { class: "setting-name" }, t("priceLogName")),
-        h("button", { class: `search${priceLog ? " dirty" : ""}`, onclick: () => void setPriceLog(true) }, t("on")),
-        h("button", { class: `search${priceLog ? "" : " dirty"}`, onclick: () => void setPriceLog(false) }, t("off")),
+      h("div", { class: "set-head" }, h("h2", {}, t("settings")), back),
+      settingCard(t("hotkeyName"), settingRow(t("keyLabel"), [keyBox, change], hotkeyNote)),
+      settingCard(
+        t("generalName"),
+        settingRow(t("languageName"), [seg]),
+        settingRow(t("versionName"), [h("span", { class: "set-value" }, appVersion || "?"), updateBtn], updateNote),
       ),
-      h("div", { class: "setting-hint" }, t("priceLogHint")),
-      session
-        ? h(
-            "button",
-            {
-              class: "search back",
-              onclick: () => {
-                if (st.capturing) setCapturing(false);
-                settings = null;
-                render();
-              },
-            },
-            t("backToPrices"),
-          )
-        : null,
+      settingCard(t("troubleshootName"), settingRow(t("priceLogName"), [switchButton(priceLog, t("priceLogName"), (v) => void setPriceLog(v))], logNote, true)),
     ),
   );
   panel.replaceChildren(titleBar(null), body);
