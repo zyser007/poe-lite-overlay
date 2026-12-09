@@ -723,7 +723,7 @@ describe("poe.ninja exchange pairs", () => {
     ],
   };
 
-  it("shows the direct chaos pair for things under a divine (like Overwolf PoE Overlay)", () => {
+  it("shows the direct chaos pair for things under a divine (like PoE Overlay)", () => {
     const pair = pickPair("poe1", 137, 197, details)!;
     expect(pair.currency).toBe("chaos");
     expect(pair.rate).toBe(123.7);
