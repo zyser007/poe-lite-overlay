@@ -2,7 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
-import { loadCurrency, loadRates, ninjaExchangePrice, ninjaUniquePrice, type Getter, type NinjaPrice } from "./ninja";
+import { loadCurrency, loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, type Getter, type NinjaPrice } from "./ninja";
 import type { Game, ParsedItem } from "./parser";
 import { RateLimiter } from "./ratelimit";
 import {
@@ -192,6 +192,15 @@ export function logPriceCheck(entry: Record<string, unknown>) {
     void invoke("price_log_append", { line: JSON.stringify(entry) }).catch(() => undefined);
   } catch {
     /* not running inside Tauri */
+  }
+}
+
+/** Icons of the uniques of an item class, from poe.ninja (empty on failure). */
+export async function getUniqueIcons(game: Game, league: string, itemClass: string): Promise<Map<string, string>> {
+  try {
+    return await ninjaUniqueIcons(ninjaGet, game, league, itemClass);
+  } catch {
+    return new Map();
   }
 }
 

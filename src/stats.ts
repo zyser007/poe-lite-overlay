@@ -400,15 +400,24 @@ export interface BaseTypeIndex {
   disc: Map<string, string>;
   /** Display names that are a type + discriminator: "Arc of Surging" -> Arc / alt_x. */
   byText: Map<string, { type: string; disc: string }>;
+  /** Unique names per base type ("Onyx Amulet" -> Ashes of the Stars, Astramentis, ...). */
+  uniques: Map<string, string[]>;
 }
 
 export function buildBaseTypeIndex(data: ItemsApiResponse): BaseTypeIndex {
   const all = new Set<string>();
   const discs = new Map<string, Set<string>>();
   const byText = new Map<string, { type: string; disc: string }>();
+  const uniques = new Map<string, string[]>();
   for (const group of data.result) {
     for (const entry of group.entries) {
-      if (entry.name) continue;
+      if (entry.name) {
+        if (entry.flags?.unique) {
+          const list = uniques.get(entry.type) ?? uniques.set(entry.type, []).get(entry.type)!;
+          if (!list.includes(entry.name)) list.push(entry.name);
+        }
+        continue;
+      }
       all.add(entry.type);
       if (!entry.disc) continue;
       if (entry.text) byText.set(entry.text, { type: entry.type, disc: entry.disc });
@@ -419,7 +428,8 @@ export function buildBaseTypeIndex(data: ItemsApiResponse): BaseTypeIndex {
   const disc = new Map<string, string>();
   for (const [type, set] of discs) if (set.size === 1) disc.set(type, [...set][0]);
   const byLength = [...all].sort((a, b) => b.length - a.length);
-  return { all, byLength, disc, byText };
+  for (const list of uniques.values()) list.sort((a, b) => a.localeCompare(b));
+  return { all, byLength, disc, byText, uniques };
 }
 
 /** Base type and discriminator to search for a non-unique item's type line. */

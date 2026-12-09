@@ -59,6 +59,11 @@ const DICT = {
   searching: { th: "กำลังค้นหา…", en: "Searching…" },
   searchAgain: { th: "ค้นหาใหม่", en: "Search again" },
 
+  // ---- unidentified uniques ----
+  selectItem: { th: "เลือกไอเทม", en: "Select item" },
+  selectItemHint: { th: "ยังไม่ได้ identify — เลือกว่าเป็น unique ตัวไหน", en: "Unidentified — pick which unique it is" },
+  pickAnother: { th: "⇄ เลือก unique ตัวอื่น", en: "⇄ Pick another unique" },
+
   // ---- estimate ----
   estimate: { th: "ราคาประเมิน", en: "Estimated price" },
   estimating: { th: "กำลังประเมินราคา…", en: "Estimating…" },

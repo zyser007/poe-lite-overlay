@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   getCurrency,
   getNinjaPrice,
+  getUniqueIcons,
   loadGameData,
   logPriceCheck,
   searchExchange,
@@ -63,6 +64,12 @@ interface Session {
   error?: string;
   searching: boolean;
   dirty: boolean;
+  /** Unidentified unique: the uniques that exist on this base (the user picks one). */
+  candidates?: string[];
+  /** poe.ninja icons for the candidates, by name. */
+  uniqueIcons?: Map<string, string>;
+  /** The "Select item" grid is on screen. */
+  picking?: boolean;
 }
 
 const panel = document.getElementById("panel")!;
@@ -155,22 +162,86 @@ async function onPriceCheck(text: string, game: Game) {
     searching: false,
     dirty: false,
   };
-  if (!wantId) {
-    // Magic names and "Map (Tier 16)" hold the base type inside a longer line.
-    const isMap = item.itemClass === "Maps";
-    const decorated = isMap || item.rarity === "Normal" || item.rarity === "Magic" || item.rarity === "Rare";
-    const t =
-      item.rarity === "Unique" && !isMap ? { type: item.typeLine } : resolveTradeType(data.bases, item.typeLine, decorated);
-    const wantsMods = item.identified && item.rarity !== "Gem";
-    const matched: MatchedMod[] = wantsMods ? matchMods(data.stats, item) : [];
-    s.state = createSearchState(item, t.type, matched, data.categories, t.disc);
-    const matchedParts = new Set(matched.flatMap((m) => m.line.split(" / ")));
-    s.unmatched = wantsMods ? item.modLines.map((l) => l.text).filter((t) => !matchedParts.has(t)) : [];
-  }
   session = s;
+  // An unidentified unique only shows its base: ask which unique it is (like PoE Overlay).
+  if (!wantId && item.rarity === "Unique" && !item.identified && !item.name) {
+    const names = data.bases.uniques.get(item.typeLine) ?? [];
+    if (names.length > 1) {
+      s.candidates = names;
+      s.picking = true;
+      renderPicker();
+      void loadPickerIcons(s);
+      return;
+    }
+    if (names.length === 1) item.name = names[0];
+  }
+  if (!wantId) prepareSearch(s);
   render();
   void loadPrices(s);
   await runSearch();
+}
+
+/** Search state (filters, matched mods) for the session's item. */
+function prepareSearch(s: Session) {
+  const item = s.item;
+  // Magic names and "Map (Tier 16)" hold the base type inside a longer line.
+  const isMap = item.itemClass === "Maps";
+  const decorated = isMap || item.rarity === "Normal" || item.rarity === "Magic" || item.rarity === "Rare";
+  const tt =
+    item.rarity === "Unique" && !isMap ? { type: item.typeLine } : resolveTradeType(s.data.bases, item.typeLine, decorated);
+  // Unidentified items still show their implicits, which are worth matching.
+  const wantsMods = item.rarity !== "Gem";
+  const matched: MatchedMod[] = wantsMods ? matchMods(s.data.stats, item) : [];
+  s.state = createSearchState(item, tt.type, matched, s.data.categories, tt.disc);
+  const matchedParts = new Set(matched.flatMap((m) => m.line.split(" / ")));
+  s.unmatched = wantsMods ? item.modLines.map((l) => l.text).filter((x) => !matchedParts.has(x)) : [];
+}
+
+async function loadPickerIcons(s: Session) {
+  s.uniqueIcons = await getUniqueIcons(s.game, s.league, s.item.itemClass ?? "");
+  if (session === s && s.picking && !settings) renderPicker();
+}
+
+/** The user picked which unique an unidentified item is: search for that one. */
+function pickUnique(name: string) {
+  const s = session;
+  if (!s) return;
+  s.item = { ...s.item, name };
+  s.picking = false;
+  s.result = undefined;
+  s.ninja = undefined;
+  s.showHidden = false;
+  prepareSearch(s);
+  render();
+  void loadPrices(s);
+  void runSearch();
+}
+
+/** "Select item" grid: every unique that exists on this base. */
+function renderPicker() {
+  const s = session;
+  if (!s?.candidates) return;
+  const grid = h("div", { class: "pick-grid" });
+  for (const name of s.candidates) {
+    const icon = s.uniqueIcons?.get(name);
+    grid.append(
+      h(
+        "button",
+        { class: "pick-tile", title: name, onclick: () => pickUnique(name) },
+        icon ? h("img", { class: "pick-icon", src: icon, alt: "" }) : h("div", { class: "pick-icon" }),
+        h("div", { class: "pick-name" }, name),
+        h("div", { class: "pick-base" }, s.item.typeLine),
+      ),
+    );
+  }
+  const body = h(
+    "div",
+    { class: "body" },
+    h("section", { class: "picker" }, h("h2", {}, t("selectItem")), h("div", { class: "pick-hint" }, t("selectItemHint")), grid),
+  );
+  panel.replaceChildren(titleBar(null), body);
+  panel.hidden = false;
+  fitWindow();
 }
 
 /** poe.ninja rates/icons + price; runs alongside the trade search and fills in when ready. */
@@ -361,6 +432,7 @@ interface AppSettings {
 /** Re-draws whatever is on screen in the current language. */
 function rerender() {
   if (settings) renderSettings();
+  else if (session?.picking) renderPicker();
   else if (session) render();
 }
 
@@ -760,6 +832,10 @@ function evaluateFrame(s: Session): HTMLElement {
   }
   frame.append(h("div", { class: "fline head" }, headerFor(item), rarityCell));
   lines.append(line(propText("Item Rarity", item.rarity === "Divination Card" ? "Divination Card" : item.rarity), { cls: `rarity r-${rarityKey(item.rarity)}` }));
+  // Picked from the "Select item" grid: let the user go back and pick another.
+  if (s.candidates && s.candidates.length > 1) {
+    lines.append(line(h("span", { class: "hidden-toggle", onclick: () => { s.picking = true; renderPicker(); } }, t("pickAnother"))));
+  }
 
   // Category (rares/magic/normal): the frame header of PoE Overlay is clickable for this.
   if (state.category && (item.rarity === "Rare" || item.rarity === "Magic" || item.rarity === "Normal")) {
@@ -811,6 +887,9 @@ function evaluateFrame(s: Session): HTMLElement {
   // Currency and cards can't be corrupted: a "Corrupted: Any" row there is noise.
   if (item.rarity !== "Currency" && item.rarity !== "Divination Card") {
     lines.append(separatorLine(item));
+    if (!item.identified) {
+      lines.append(triLine(state.unidentified, { any: "Unidentified: Any", yes: "Unidentified", no: "Identified" }, "corrupted", (v) => (state.unidentified = v)));
+    }
     if (item.rarity === "Unique") {
       lines.append(triLine(state.foulborn, { any: "Foulborn: Any", yes: "Foulborn", no: "Not Foulborn" }, "foulborn", (v) => (state.foulborn = v)));
     }

@@ -208,7 +208,8 @@ export async function ninjaUniquePrice(
   league: string,
   item: ParsedItem,
 ): Promise<NinjaPrice | undefined> {
-  if (item.rarity !== "Unique" || !item.name || !item.identified) return undefined;
+  // Unidentified uniques count too once the user picked which one it is.
+  if (item.rarity !== "Unique" || !item.name) return undefined;
   const cls = item.itemClass ?? "";
   const type = UNIQUE_TYPES[game].find(([re]) => re.test(cls))![1];
   const data = await cached<UniqueOverview>(get, itemOverviewUrl(game, league, type));
@@ -223,6 +224,18 @@ export async function ninjaUniquePrice(
   const value = game === "poe1" ? line.chaosValue : line.primaryValue;
   if (value === undefined) return undefined;
   return { value, volume: line.listingCount, source: `poe.ninja ${type}` };
+}
+
+/** Unique name -> icon URL for the item class (for the "which unique is it?" picker). */
+export async function ninjaUniqueIcons(get: Getter, game: Game, league: string, itemClass: string): Promise<Map<string, string>> {
+  const type = UNIQUE_TYPES[game].find(([re]) => re.test(itemClass))![1];
+  const data = await cached<UniqueOverview>(get, itemOverviewUrl(game, league, type));
+  const icons = new Map<string, string>();
+  for (const l of data.lines) {
+    const icon = cdnImage(l.icon);
+    if (icon && !icons.has(l.name)) icons.set(l.name, icon);
+  }
+  return icons;
 }
 
 /**

@@ -140,6 +140,8 @@ export interface SearchState {
    * target and makes them cheap (4-5c) while clean ones sell for ~70c.
    */
   enchanted: Tri;
+  /** "yes" = only unidentified copies (the trade site's Identified: No). */
+  unidentified: Tri;
   mods: MatchedMod[];
   props: PropFilter[];
   mode: MatchMode;
@@ -255,6 +257,9 @@ export function createSearchState(
     for (const m of mods) m.enabled = (m.modType !== "implicit" || item.corrupted) && m.modType !== "enchant";
     // A total row like PoE Overlay's "20 total maximum life", shown but not searched.
     mods = [...mods, ...buildPseudoMods(mods)];
+  } else if (item.rarity === "Unique") {
+    // Unidentified: the implicit roll is all there is to compare (PoE Overlay ticks it).
+    for (const m of mods) m.enabled = m.modType === "implicit";
   }
 
   if (byProps) for (const m of mods) m.enabled = false;
@@ -328,6 +333,7 @@ export function createSearchState(
     foulborn: item.rarity === "Unique" ? (item.foulborn ? "yes" : "no") : "any",
     ...(item.rarity === "Unique" ? { rarity: "unique" } : gear ? { rarity: "nonunique" } : {}),
     enchanted: heist ? (heistEnchant ? "yes" : "no") : "any",
+    unidentified: item.identified ? "any" : "yes",
     mods,
     props,
     // Exact match by default for everything (user preference); "Broad (-10%)" is one click away.
@@ -456,7 +462,8 @@ export function buildQuery(state: SearchState, status: Status): TradeQuery {
 
   const type = state.discriminator ? { option: state.baseType, discriminator: state.discriminator } : state.baseType;
   if (item.rarity === "Unique") {
-    if (item.identified && item.name) query.name = item.name;
+    // Unidentified uniques get a name once the user picks one in the "Select item" grid.
+    if (item.name) query.name = item.name;
     query.type = type;
   } else if (item.rarity === "Rare" || item.rarity === "Magic" || item.rarity === "Normal") {
     if (state.useCategory && state.category) put("type_filters", "category", { option: state.category });
@@ -499,7 +506,9 @@ export function buildQuery(state: SearchState, status: Status): TradeQuery {
   if (state.enchanted !== "any") {
     put("misc_filters", "enchanted", { option: state.enchanted === "yes" ? "true" : "false" });
   }
-  if (!item.identified) put("misc_filters", "identified", { option: "false" });
+  if (state.unidentified !== "any") {
+    put("misc_filters", "identified", { option: state.unidentified === "yes" ? "false" : "true" });
+  }
   if (state.priceOption) put("trade_filters", "price", { option: state.priceOption });
   if (state.indexed) put("trade_filters", "indexed", { option: state.indexed });
   // One listing per seller, like the trade site's "collapse" toggle.

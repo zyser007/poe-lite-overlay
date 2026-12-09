@@ -794,6 +794,42 @@ describe("base types", () => {
     expect(state.rarity).toBe("nonunique");
   });
 
+  it("lists the uniques that exist on a base, for unidentified uniques", () => {
+    const bases = buildBaseTypeIndex({
+      result: [
+        {
+          id: "accessory",
+          label: "Accessories",
+          entries: [
+            { type: "Onyx Amulet" },
+            { type: "Onyx Amulet", name: "Yoke of Suffering", text: "Yoke of Suffering Onyx Amulet", flags: { unique: true } },
+            { type: "Onyx Amulet", name: "Astramentis", text: "Astramentis Onyx Amulet", flags: { unique: true } },
+            { type: "Onyx Amulet", name: "Astramentis", text: "Astramentis Onyx Amulet", flags: { unique: true } },
+          ],
+        },
+      ],
+    });
+    expect(bases.uniques.get("Onyx Amulet")).toEqual(["Astramentis", "Yoke of Suffering"]);
+    expect(bases.all.has("Onyx Amulet")).toBe(true);
+  });
+
+  it("an unidentified unique, once picked, searches that name, unidentified, implicit ticked", () => {
+    // Real copy (Covens): without a name it searched every unidentified Onyx unique (1,384).
+    const text = `Item Class: Amulets\nRarity: Unique\nOnyx Amulet\n--------\nItem Level: 85\n--------\n{ Implicit Modifier — Attribute }\n+14(10-16) to all Attributes\n(Attributes are Strength, Dexterity, and Intelligence)\n--------\nUnidentified\n`;
+    const parsed = parseItemText(text, "poe1")!;
+    expect(parsed).toMatchObject({ rarity: "Unique", identified: false, typeLine: "Onyx Amulet" });
+    expect(parsed.name).toBeUndefined();
+    const item = { ...parsed, name: "Yoke of Suffering" };
+    const implicit = { stat: { id: "implicit.stat_1379411836", text: "+# to all Attributes", type: "implicit" }, line: "+14 to all Attributes", modType: "implicit", value: 14, range: [10, 16], enabled: false } as any;
+    const state = createSearchState(item, "Onyx Amulet", [implicit], CATEGORIES);
+    expect(state.unidentified).toBe("yes");
+    expect(state.mods.find((m) => m.modType === "implicit")!.enabled).toBe(true);
+    const q = buildQuery(state, "securable");
+    expect(q.query).toMatchObject({ name: "Yoke of Suffering", type: "Onyx Amulet" });
+    expect((q.query.filters as any).misc_filters.filters.identified).toEqual({ option: "false" });
+    expect(q.query.stats).toEqual([{ type: "and", filters: [{ id: "implicit.stat_1379411836", disabled: false, value: { min: 14 } }] }]);
+  });
+
   it("an enchanted blueprint is searched by its enchant", () => {
     const text = `Item Class: Blueprints\nRarity: Normal\nBlueprint: Tunnels\n--------\nArea Level: 83\nWings Revealed: 1/4\n--------\nItem Level: 85\n--------\nHeist Targets are always Enchanted Armaments (enchant)\n`;
     const item = parseItemText(text, "poe1")!;
