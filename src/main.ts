@@ -14,6 +14,7 @@ import {
   type UniqueInfo,
 } from "./api";
 import type { NinjaPrice } from "./ninja";
+import { previewOf, type ListingItem } from "./preview";
 import { parseItemText, type Game, type ParsedItem } from "./parser";
 import { comboFromEvent, DEFAULT_HOTKEY, heldModifiers, hotkeyProblem } from "./hotkey";
 import { detectLang, getLang, setLang, t, type Lang } from "./i18n";
@@ -1157,10 +1158,67 @@ function renderResults() {
   fitWindow();
 }
 
+// ---------- listing preview (hover the eye in a results row) ----------
+const previewBox = h("div", { class: "item-preview", hidden: true });
+document.body.append(previewBox);
+
+function hidePreview() {
+  previewBox.hidden = true;
+}
+
+function previewElement(item: ListingItem): HTMLElement[] {
+  const p = previewOf(item);
+  const sep = () => h("div", { class: `frame-sep ${p.rarity}` });
+  const out: HTMLElement[] = [
+    h(
+      "header",
+      { class: `frame-header ${p.rarity}${p.title.length > 1 ? " double" : ""}` },
+      ...p.title.map((n) => h("div", { class: "name" }, n)),
+    ),
+  ];
+  const head: HTMLElement[] = p.props.map((x) => h("div", { class: "pv-prop" }, x));
+  if (p.requirements) head.push(h("div", { class: "pv-prop" }, p.requirements));
+  if (p.sockets) head.push(h("div", { class: "pv-prop" }, `Sockets: ${p.sockets}`));
+  if (p.itemLevel) head.push(h("div", { class: "pv-prop" }, `Item Level: ${p.itemLevel}`));
+  const body: HTMLElement[] = [];
+  if (head.length) body.push(...head);
+  for (const block of p.blocks) {
+    if (body.length) body.push(sep());
+    for (const m of block) {
+      body.push(h("div", { class: `mod mod-${m.kind}` }, m.tier ? h("span", { class: "pv-tier" }, m.tier) : null, m.text));
+    }
+  }
+  if (p.unidentified || p.corrupted) {
+    if (body.length) body.push(sep());
+    if (p.unidentified) body.push(h("div", { class: "pv-flag unid" }, "Unidentified"));
+    if (p.corrupted) body.push(h("div", { class: "pv-flag corrupted" }, "Corrupted"));
+  }
+  if (p.note) body.push(sep(), h("div", { class: "pv-note" }, p.note));
+  out.push(h("div", { class: "pv-body" }, ...body));
+  return out;
+}
+
+/** Shows the listing's item over the box, just above the row (below it if no room). */
+function showPreview(row: HTMLElement, item: ListingItem) {
+  previewBox.replaceChildren(...previewElement(item));
+  previewBox.hidden = false;
+  const vals = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--vals")) || 118;
+  const box = panel.getBoundingClientRect();
+  const r = row.getBoundingClientRect();
+  previewBox.style.left = `${box.left + 10}px`;
+  previewBox.style.width = `${box.width - vals - 20}px`;
+  const h_ = previewBox.getBoundingClientRect().height;
+  let top = r.top - h_ - 6;
+  if (top < 4) top = r.bottom + 6;
+  if (top + h_ > window.innerHeight - 4) top = Math.max(4, window.innerHeight - h_ - 4);
+  previewBox.style.top = `${top}px`;
+}
+
 function renderResultsInner() {
   const s = session;
   const el = document.getElementById("results");
   const count = document.getElementById("count");
+  hidePreview();
   if (!s || !el) return;
   if (count) count.textContent = s.result ? `${s.result.rows.length}/${s.result.total.toLocaleString()}` : "";
 
@@ -1198,6 +1256,7 @@ function renderResultsInner() {
       h(
         "tr",
         {},
+        exchange ? null : h("th", { class: "eye" }),
         h("th", { class: "price" }, t("colPrice")),
         exchange ? h("th", {}, "Stock") : h("th", {}, "iLvl"),
         exchange ? null : h("th", {}, "Q%"),
@@ -1216,15 +1275,36 @@ function renderResultsInner() {
 function listingRow(s: Session, r: PriceRow, exchange: boolean): HTMLElement {
   const base = s.rates ? toBase(r, s.rates) : undefined;
   const title = base !== undefined && s.rates ? `≈ ${formatValue(s.game, base, s.rates)}` : "";
+  let eye: HTMLElement | null = null;
+  if (!exchange) {
+    eye = h("td", { class: "eye" });
+    const item = r.item;
+    if (item) {
+      eye.append(eyeIcon());
+      eye.addEventListener("mouseenter", () => showPreview(eye!.parentElement!, item));
+      eye.addEventListener("mouseleave", hidePreview);
+    }
+  }
   return h(
     "tr",
     {},
+    eye,
     h("td", { class: "price", title }, h("span", { class: "amt" }, `${trimNum(r.amount)} ×`), currencyIcon(s, r.currency)),
     exchange ? h("td", { class: "num stock" }, (r.stock ?? 0).toLocaleString()) : h("td", { class: "num" }, r.ilvl ? String(r.ilvl) : "–"),
     exchange ? null : h("td", { class: "num" }, r.quality !== undefined ? `${r.quality}%` : "0%"),
     h("td", { class: "acc", title: r.account ?? "" }, r.account ?? "–"),
     h("td", { class: "when" }, timeAgo(r.indexed)),
   );
+}
+
+function eyeIcon(): SVGElement {
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "eye-icon");
+  svg.innerHTML =
+    '<path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+    '<circle cx="12" cy="12" r="3.2" fill="currentColor"/>';
+  return svg;
 }
 
 function trimNum(n: number): string {

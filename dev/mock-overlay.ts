@@ -110,7 +110,26 @@ const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const listing = (amount: number, currency: string, account: string, min: number, ilvl: number, q: number) => ({
   id: Math.random().toString(36),
   listing: { indexed: ago(min), account: { name: account }, price: { type: "~b/o", amount, currency } },
-  item: { ilvl, properties: [{ name: "Quality", values: [[`+${q}%`, 1]] }] },
+  // Shaped like a real /fetch item (mods as objects, markup, fractured/crafted flags).
+  item: {
+    name: "Mock Knot",
+    typeLine: "Topaz Ring",
+    frameTypeId: "Rare",
+    rarity: "Rare",
+    ilvl,
+    identified: true,
+    corrupted: q > 0,
+    note: `~b/o ${amount} ${currency}`,
+    properties: [{ name: "Quality", values: [[`+${q}%`, 1]], displayMode: 0 }],
+    requirements: [{ name: "Level", values: [["64", 0]], displayMode: 0 }],
+    implicitMods: [{ description: "+30% to Lightning Resistance", domain: "implicit", mods: [{}] }],
+    explicitMods: [
+      { description: "22% increased Damage", flags: { fractured: true }, domain: "fractured", mods: [{ tier: "P0" }] },
+      { description: "+74 to maximum Life", domain: "explicit", mods: [{ tier: "P3" }] },
+      { description: "+33% to [PlayerItemRarity|Item Rarity]", domain: "explicit", mods: [{ tier: "S1" }] },
+      { description: "+14% to Fire and Chaos Resistances", flags: { crafted: true }, domain: "crafted", mods: [{ tier: "S0" }] },
+    ],
+  },
 });
 const accounts = Array.from({ length: 10 }, (_, i) => `Exile_${String.fromCharCode(65 + i)}#${1000 + i * 7}`); // made-up sellers
 const prices: [number, string][] =

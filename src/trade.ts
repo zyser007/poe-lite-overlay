@@ -2,6 +2,7 @@
 // trade API query building for PoE1 and PoE2, bulk exchange, and price summaries.
 
 import type { Game, ParsedItem } from "./parser";
+import type { ListingItem } from "./preview";
 import { t, type TKey } from "./i18n";
 import { buildPseudoMods, isLocalStat, statFilterFor, type MatchedMod } from "./stats";
 
@@ -626,11 +627,9 @@ export interface Listing {
     price?: { type: string; amount: number; currency: string };
     whisper?: string;
   };
-  item: {
+  item: ListingItem & {
     stackSize?: number;
     icon?: string;
-    ilvl?: number;
-    properties?: { name: string; values: [string, number][] }[];
   };
 }
 
@@ -657,6 +656,8 @@ export interface PriceRow {
   ilvl?: number;
   quality?: number;
   whisper?: string;
+  /** The listed item (first of the grouped listings), for the hover preview. */
+  item?: ListingItem;
 }
 
 export function listingsToRows(listings: Listing[]): PriceRow[] {
@@ -680,6 +681,7 @@ export function listingsToRows(listings: Listing[]): PriceRow[] {
       ...(l.item.ilvl !== undefined ? { ilvl: l.item.ilvl } : {}),
       ...(quality !== undefined ? { quality } : {}),
       ...(l.listing.whisper ? { whisper: l.listing.whisper } : {}),
+      item: l.item,
     });
   }
   return rows;

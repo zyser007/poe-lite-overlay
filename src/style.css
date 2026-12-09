@@ -792,6 +792,98 @@ table.listings .when {
   color: var(--muted);
 }
 
+/* Eye column: hover it to preview the listed item. */
+table.listings .eye {
+  width: 30px;
+  padding: 0 0 0 6px;
+  text-align: center;
+}
+
+table.listings td.eye {
+  cursor: help;
+  color: #8a8a8a;
+}
+
+table.listings td.eye:hover {
+  color: var(--text);
+}
+
+.eye-icon {
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+}
+
+/* The listed item, drawn like the item frame above (in-game tooltip style). */
+.item-preview {
+  position: fixed;
+  z-index: 50;
+  max-height: calc(100vh - 8px);
+  overflow: hidden;
+  pointer-events: none;
+  background: rgba(6, 6, 6, 0.97);
+  border: 1px solid #3a3229;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  font-family: var(--serif);
+  text-align: center;
+}
+
+.item-preview .frame-header {
+  margin-right: 0;
+}
+
+.item-preview .pv-body {
+  padding: 6px 12px 10px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.item-preview .pv-prop {
+  color: var(--grey);
+}
+
+.item-preview .mod {
+  color: var(--purple);
+}
+
+.item-preview .mod.mod-crafted,
+.item-preview .mod.mod-enchant {
+  color: var(--blue);
+}
+
+.item-preview .mod.mod-fractured {
+  color: var(--fractured);
+}
+
+.item-preview .mod.mod-mutated {
+  color: #cd1684;
+}
+
+.item-preview .mod {
+  position: relative;
+  padding: 0 22px;
+}
+
+.item-preview .pv-tier {
+  position: absolute;
+  left: 0;
+  font: 11px/19px "Segoe UI", sans-serif;
+  color: #6f6f6f;
+}
+
+.item-preview .pv-flag.corrupted {
+  color: #d20000;
+}
+
+.item-preview .pv-flag.unid {
+  color: #d20000;
+}
+
+.item-preview .pv-note {
+  color: #aa9e82;
+  font-style: italic;
+}
+
 .status {
   color: var(--muted);
   padding: 10px;
