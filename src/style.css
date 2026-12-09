@@ -859,15 +859,27 @@ table.listings td.eye:hover {
   color: #cd1684;
 }
 
+/* Gutters: roll % on the left (as beside the item's own mods), tier on the right. */
 .item-preview .mod {
   position: relative;
-  padding: 0 22px;
+  padding: 0 34px;
+}
+
+.item-preview .pv-roll,
+.item-preview .pv-tier {
+  position: absolute;
+  top: 0;
+  font: 11px/19px "Segoe UI", sans-serif;
+}
+
+.item-preview .pv-roll {
+  left: 0;
+  font-weight: 600;
+  color: #b47cff;
 }
 
 .item-preview .pv-tier {
-  position: absolute;
-  left: 0;
-  font: 11px/19px "Segoe UI", sans-serif;
+  right: 0;
   color: #6f6f6f;
 }
 

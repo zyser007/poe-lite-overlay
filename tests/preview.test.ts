@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewOf, propertyText, socketText, stripMarkup, type ListingItem } from "../src/preview";
+import { previewOf, propertyText, rollOf, socketText, stripMarkup, type ListingItem } from "../src/preview";
 import { listingsToRows, type Listing } from "../src/trade";
 
 // Trimmed from real /api/trade/fetch answers (Covens, December 2026).
@@ -106,6 +106,33 @@ describe("listing preview", () => {
     expect(p.requirements).toBe("Requires Level 51, 123 Str");
     expect(p.corrupted).toBe(true);
     expect(p.blocks.map((b) => b.map((m) => m.text))).toEqual([["+18 to maximum Life"], ["Chance to Block is Lucky"]]);
+  });
+
+  it("roll % from the API's ranges, like the item's own mods", () => {
+    // Real Svalinn / ring answers: one range per number, strings, summed over two affixes.
+    expect(rollOf({ description: "+18 to maximum Life", mods: [{ magnitudes: [{ min: "10", max: "20" }] }] })).toBeCloseTo(0.8);
+    expect(rollOf({ description: "+101 to Ward", mods: [{ magnitudes: [{ min: "100", max: "150" }] }] })).toBeCloseTo(0.02);
+    expect(
+      rollOf({
+        description: "+33% to [PlayerItemRarity|Item Rarity]",
+        mods: [
+          { tier: "S1", magnitudes: [{ min: "21", max: "26" }] },
+          { tier: "P4", magnitudes: [{ min: "8", max: "12" }] },
+        ],
+      }),
+    ).toBeCloseTo((33 - 29) / (38 - 29));
+    // Two numbers: the average of both.
+    expect(rollOf({ description: "Adds 12 to 30 Fire Damage", mods: [{ magnitudes: [{ min: "10", max: "14" }, { min: "20", max: "30" }] }] })).toBeCloseTo(0.75);
+    // "reduced" is stored negative.
+    expect(rollOf({ description: "12% reduced Mana Cost", mods: [{ magnitudes: [{ min: "-10", max: "-15" }] }] })).toBeCloseTo(0.4);
+    // Nothing rolls, no ranges (maps send ""), or numbers that don't line up: no %.
+    expect(rollOf({ description: "-10% to maximum Chance to Block", mods: [{ magnitudes: [{ min: "-10", max: "-10" }] }] })).toBeUndefined();
+    expect(rollOf({ description: "Monsters have 50% more Life", mods: [{ magnitudes: "" }] })).toBeUndefined();
+    expect(rollOf({ description: "Chance to Block is Lucky", mods: [{ magnitudes: [] }] })).toBeUndefined();
+    expect(rollOf("+18 to maximum Life")).toBeUndefined();
+    // Shown on the line in the preview.
+    const p = previewOf({ ...SVALINN, implicitMods: [{ description: "+18 to maximum Life", mods: [{ magnitudes: [{ min: "10", max: "20" }] }] }] });
+    expect(p.blocks[0][0].roll).toBeCloseTo(0.8);
   });
 
   it("older answers: plain-string mods in their own lists", () => {

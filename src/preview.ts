@@ -8,8 +8,15 @@ export type TradeMod =
       description?: string;
       domain?: string;
       flags?: { crafted?: boolean; fractured?: boolean };
-      mods?: { name?: string; tier?: string }[];
+      /** One entry per affix behind the line (two when a prefix and a suffix add up). */
+      mods?: { name?: string; tier?: string; magnitudes?: TradeMagnitude[] | "" }[];
     };
+
+/** The roll range of one number in the line ("min"/"max" come as strings). */
+export interface TradeMagnitude {
+  min: string | number;
+  max: string | number;
+}
 
 export interface TradeProperty {
   name: string;
@@ -49,6 +56,8 @@ export interface PreviewMod {
   kind: PreviewModKind;
   /** Advanced-copy style tier, e.g. "P1" / "S0", when the API gives one. */
   tier?: string;
+  /** Where the roll sits in its range, 0..1 (like the % beside the item's own mods). */
+  roll?: number;
 }
 
 export interface ItemPreview {
@@ -93,15 +102,57 @@ function modKind(m: TradeMod, fallback: PreviewModKind): PreviewModKind {
   return fallback;
 }
 
+const NUMBER = /[+-]?\d+(?:\.\d+)?/g;
+
+/**
+ * Roll quality of a line, 0..1: each number against its range from the API (summed over
+ * the affixes behind the line), averaged over the numbers that can roll. Undefined when
+ * nothing rolls (fixed values) or the numbers don't line up with the ranges.
+ */
+export function rollOf(m: TradeMod): number | undefined {
+  if (typeof m === "string" || !m.description || !m.mods?.length) return undefined;
+  const ranges: { lo: number; hi: number }[] = [];
+  for (const affix of m.mods) {
+    if (!Array.isArray(affix.magnitudes)) return undefined;
+    affix.magnitudes.forEach((g, i) => {
+      const lo = Number(g.min);
+      const hi = Number(g.max);
+      if (!Number.isFinite(lo) || !Number.isFinite(hi)) return;
+      const r = (ranges[i] ??= { lo: 0, hi: 0 });
+      r.lo += lo;
+      r.hi += hi;
+    });
+  }
+  const values = (stripMarkup(m.description).match(NUMBER) ?? []).map(Number);
+  if (ranges.length === 0 || values.length !== ranges.length) return undefined;
+  const fractions: number[] = [];
+  ranges.forEach((r, i) => {
+    if (r.hi === r.lo) return;
+    let v = values[i];
+    // "10% reduced X" is stored as -10: compare like with like.
+    if (v > 0 && r.lo < 0 && r.hi < 0) v = -v;
+    fractions.push(Math.min(1, Math.max(0, (v - r.lo) / (r.hi - r.lo))));
+  });
+  if (fractions.length === 0) return undefined;
+  return fractions.reduce((a, b) => a + b, 0) / fractions.length;
+}
+
 function mods(list: TradeMod[] | undefined, kind: PreviewModKind): PreviewMod[] {
   const out: PreviewMod[] = [];
   for (const m of list ?? []) {
     // One description can span lines ("Monsters gain an Endurance Charge\nwhen hit").
-    for (const text of modText(m).split("\n")) {
-      if (!text.trim()) continue;
-      const tier = typeof m === "string" ? undefined : m.mods?.[0]?.tier;
-      out.push({ text, kind: modKind(m, kind), ...(tier ? { tier } : {}) });
-    }
+    const lines = modText(m).split("\n").filter((l) => l.trim());
+    const tier = typeof m === "string" ? undefined : m.mods?.[0]?.tier;
+    // A two-line mod's numbers belong to both lines: show its roll once, on the first.
+    const roll = rollOf(m);
+    lines.forEach((text, i) => {
+      out.push({
+        text,
+        kind: modKind(m, kind),
+        ...(tier && i === 0 ? { tier } : {}),
+        ...(roll !== undefined && i === 0 ? { roll } : {}),
+      });
+    });
   }
   return out;
 }

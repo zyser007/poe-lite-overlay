@@ -1234,7 +1234,15 @@ function previewElement(item: ListingItem): HTMLElement[] {
   for (const block of p.blocks) {
     if (body.length) body.push(sep());
     for (const m of block) {
-      body.push(h("div", { class: `mod mod-${m.kind}` }, m.tier ? h("span", { class: "pv-tier" }, m.tier) : null, m.text));
+      body.push(
+        h(
+          "div",
+          { class: `mod mod-${m.kind}` },
+          m.roll !== undefined ? h("span", { class: "pv-roll" }, `${Math.round(m.roll * 100)}%`) : null,
+          m.tier ? h("span", { class: "pv-tier" }, m.tier) : null,
+          m.text,
+        ),
+      );
     }
   }
   if (p.unidentified || p.corrupted) {
