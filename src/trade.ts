@@ -535,6 +535,10 @@ export function buildQuery(state: SearchState, status: Status): TradeQuery {
   if (state.corrupted !== "any") {
     put("misc_filters", "corrupted", { option: state.corrupted === "yes" ? "true" : "false" });
   }
+  // A twice-corrupted item (two corruption implicits) sells against its own kind.
+  if (state.corrupted === "yes" && item.twiceCorrupted && state.game === "poe1") {
+    put("misc_filters", "twice_corrupted", { option: "true" });
+  }
   if (state.foulborn !== "any") {
     put("misc_filters", "mutated", { option: state.foulborn === "yes" ? "true" : "false" });
   }

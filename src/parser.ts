@@ -51,6 +51,8 @@ export interface ParsedItem {
   typeLine: string;
   identified: boolean;
   corrupted: boolean;
+  /** "Twice Corrupted" (two corruption implicits); `corrupted` is set too. */
+  twiceCorrupted?: boolean;
   itemLevel?: number;
   gemLevel?: number;
   quality?: number;
@@ -171,7 +173,7 @@ export function parseModHeader(line: string, game: Game): ModHeader {
   if (/Prefix Modifier/.test(inner)) header.generation = "prefix";
   else if (/Suffix Modifier/.test(inner)) header.generation = "suffix";
   else if (/Unique Modifier/.test(inner)) header.generation = "unique";
-  else if (/Corrupted/.test(inner)) header.generation = "corrupted";
+  else if (/Corrupt(?:ed|ion)/.test(inner)) header.generation = "corrupted";
 
   const tier = inner.match(/\(Tier: (\d+)\)/);
   if (tier) header.tier = Number(tier[1]);
@@ -256,7 +258,10 @@ export function parseItemText(raw: string, game: Game): ParsedItem | null {
       }
       if (line === "Unidentified") item.identified = false;
       else if (line === "Corrupted") item.corrupted = true;
-      else if ((m = line.match(/^Item Level: (\d+)/))) {
+      else if (line === "Twice Corrupted") {
+        item.corrupted = true;
+        item.twiceCorrupted = true;
+      } else if ((m = line.match(/^Item Level: (\d+)/))) {
         item.itemLevel = Number(m[1]);
         itemLevelSection = idx;
       } else if (itemLevelSection !== -1) {
@@ -311,7 +316,9 @@ export function parseItemText(raw: string, game: Game): ParsedItem | null {
         }
         // Reminder text such as "(Bleeding deals Physical Damage...)".
         if (/^\(.*\)$/.test(rawLine)) continue;
-        if (rawLine === "Corrupted" || rawLine === "Unidentified") continue;
+        if (rawLine === "Corrupted" || rawLine === "Twice Corrupted" || rawLine === "Unidentified") continue;
+        // The price note on your own listed items ("Note: ~b/o 60 chaos").
+        if (rawLine.startsWith("Note: ")) continue;
         if (/^(Searing Exarch|Eater of Worlds|Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|Synthesised|Fractured) Item$/.test(rawLine)) {
           item.flags.push(rawLine);
           const inf = rawLine.match(/^(Shaper|Elder|Crusader|Hunter|Redeemer|Warlord) Item$/);

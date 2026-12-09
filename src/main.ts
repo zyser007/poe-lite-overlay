@@ -964,7 +964,8 @@ function evaluateFrame(s: Session): HTMLElement {
     if (item.rarity === "Unique") {
       lines.append(triLine(state.foulborn, { any: "Foulborn: Any", yes: "Foulborn", no: "Not Foulborn" }, "foulborn", (v) => (state.foulborn = v)));
     }
-    lines.append(triLine(state.corrupted, { any: "Corrupted: Any", yes: "Corrupted", no: "Not Corrupted" }, "corrupted", (v) => (state.corrupted = v)));
+    const corruptedLabel = item.twiceCorrupted ? "Twice Corrupted" : "Corrupted";
+    lines.append(triLine(state.corrupted, { any: "Corrupted: Any", yes: corruptedLabel, no: "Not Corrupted" }, "corrupted", (v) => (state.corrupted = v)));
   }
   frame.append(lines);
   return frame;
@@ -1255,20 +1256,24 @@ function previewElement(item: ListingItem): HTMLElement[] {
   return out;
 }
 
-/** Shows the listing's item over the box, just above the row (below it if no room). */
+/**
+ * Shows the listing's item in the top-left of the box, just under the title bar: always the
+ * same place, over the item frame, so the rows you're moving along stay uncovered. If it is
+ * so tall that it would reach the hovered row, it moves below the row instead.
+ */
 function showPreview(row: HTMLElement, item: ListingItem) {
   previewBox.replaceChildren(...previewElement(item));
   previewBox.hidden = false;
   const vals = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--vals")) || 118;
   const box = panel.getBoundingClientRect();
+  const bar = panel.querySelector<HTMLElement>(".titlebar")?.getBoundingClientRect().bottom ?? box.top;
   const r = row.getBoundingClientRect();
-  previewBox.style.left = `${box.left + 10}px`;
-  previewBox.style.width = `${box.width - vals - 20}px`;
-  const h_ = previewBox.getBoundingClientRect().height;
-  let top = r.top - h_ - 6;
-  if (top < 4) top = r.bottom + 6;
-  if (top + h_ > window.innerHeight - 4) top = Math.max(4, window.innerHeight - h_ - 4);
-  previewBox.style.top = `${top}px`;
+  previewBox.style.left = `${box.left + 6}px`;
+  previewBox.style.width = `${box.width - vals - 12}px`;
+  const height = previewBox.getBoundingClientRect().height;
+  let top = bar + 4;
+  if (top + height > r.top - 2) top = Math.min(r.bottom + 4, window.innerHeight - height - 4);
+  previewBox.style.top = `${Math.max(4, top)}px`;
 }
 
 function renderResultsInner() {

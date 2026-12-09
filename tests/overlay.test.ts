@@ -451,6 +451,25 @@ describe("default search state", () => {
 });
 
 describe("buildQuery", () => {
+  it("a twice-corrupted unique searches twice-corrupted copies, implicits ticked", () => {
+    // Real copy (Covens): it was searched as Not Corrupted, without its implicits.
+    const text = `Item Class: Helmets\nRarity: Unique\nHeatshiver\nLeather Hood\n--------\nItem Level: 83\n--------\n{ Corruption Implicit Modifier — Elemental, Cold, Resistance }\n+20(10-20)% to Cold Resistance\n--------\n{ Unique Modifier — Elemental, Fire, Resistance }\n+22(20-30)% to Fire Resistance\n--------\nGive of your heated passions.\n--------\nTwice Corrupted\n--------\nNote: ~b/o 60 chaos\n`;
+    const item = parseItemText(text, "poe1")!;
+    expect(item).toMatchObject({ corrupted: true, twiceCorrupted: true });
+    expect(item.modLines.map((l) => l.text)).not.toContain("Twice Corrupted");
+    expect(item.modLines.map((l) => l.text).some((t) => t.startsWith("Note:"))).toBe(false);
+    const state = createSearchState(item, "Leather Hood", matchMods(index, item), CATEGORIES);
+    expect(state.corrupted).toBe("yes");
+    const q = buildQuery(state, "securable");
+    expect((q.query.filters as any).misc_filters.filters).toMatchObject({ corrupted: { option: "true" }, twice_corrupted: { option: "true" } });
+    const ids = (q.query.stats as { filters: { id: string }[] }[])[0].filters.map((f) => f.id);
+    expect(ids).toContain("implicit.stat_4220027924");
+    // Plain "Corrupted": no twice-corrupted filter.
+    const once = parseItemText(text.replace("Twice Corrupted", "Corrupted"), "poe1")!;
+    const q1 = buildQuery(createSearchState(once, "Leather Hood", matchMods(index, once), CATEGORIES), "securable");
+    expect((q1.query.filters as any).misc_filters.filters.twice_corrupted).toBeUndefined();
+  });
+
   it("rare (PoE1): category, pseudo stats, ilvl in misc_filters when ticked", () => {
     const item = parseItemText(S.POE1_ADV_RARE_RING, "poe1")!;
     const state = createSearchState(item, "Amethyst Ring", matchMods(index, item), CATEGORIES);
