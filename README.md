@@ -40,7 +40,8 @@ Lightweight, standalone price checker for **Path of Exile 1 and 2**. No ads, abo
 
 ### ข้อมูลของคุณ
 - ส่งข้อมูลไปที่ pathofexile.com (ค้นหาราคา) และ poe.ninja (ราคาอ้างอิง) เท่านั้น
-- ไฟล์ตั้งค่าและ log การเช็คราคาอยู่ที่ `%APPDATA%\com.poelite.overlay\` ในเครื่องคุณ ไม่ส่งไปไหน
+- ไฟล์ตั้งค่าอยู่ที่ `%APPDATA%\com.poelite.overlay\` ในเครื่องคุณ ไม่ส่งไปไหน
+- log การเช็คราคา **ปิดไว้เป็นค่าเริ่มต้น** เปิดได้ในหน้าตั้งค่าเมื่ออยากส่งปัญหาราคาผิด (ไฟล์ `price-checks.jsonl` ในโฟลเดอร์เดียวกัน) ปิดแล้วไฟล์จะถูกลบ
 
 ### กฎของ GGG
 1 การกดปุ่ม = 1 action: โปรแกรมแค่ส่ง Ctrl+Alt+C ให้เกม copy ข้อความไอเทมแล้วค้นราคา ไม่อ่านหน่วยความจำเกม ไม่แก้ไฟล์เกม และทำตาม rate limit ของ trade API
@@ -80,7 +81,8 @@ Right-click the tray icon → **Stash Tracker (beta)** to track your stash value
 
 ### Your data
 - The app only talks to pathofexile.com (price searches) and poe.ninja (reference prices).
-- Settings and the price-check log stay on your PC in `%APPDATA%\com.poelite.overlay\`.
+- Settings stay on your PC in `%APPDATA%\com.poelite.overlay\`.
+- The price-check log is **off by default**. Turn it on in Settings to report a wrong price (`price-checks.jsonl` in the same folder); turning it off deletes it.
 
 ### GGG's rules
 One key press = one action: the app sends Ctrl+Alt+C so the game copies the item text, then searches. It doesn't read game memory, doesn't touch game files, and follows the trade API rate limits.

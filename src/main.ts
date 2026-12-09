@@ -424,6 +424,8 @@ interface SettingsView {
 }
 let hotkey = DEFAULT_HOTKEY;
 let appVersion = "";
+/** Local price-check log (settings, off by default). */
+let priceLog = false;
 let settings: SettingsView | null = null;
 
 /** What the backend keeps in settings.json (language null = not chosen yet). */
@@ -431,6 +433,13 @@ interface AppSettings {
   hotkey: string;
   language: Lang | null;
   version: string;
+  price_log?: boolean;
+}
+
+async function setPriceLog(on: boolean) {
+  priceLog = on;
+  renderSettings();
+  await tauriCall("price_log_set", { enabled: on }).catch(() => undefined);
 }
 
 /** Re-draws whatever is on screen in the current language. */
@@ -564,6 +573,14 @@ function renderSettings() {
       h("div", { class: "setting-row" }, h("span", { class: "setting-name" }, t("languageName")), langButton("th", "ไทย"), langButton("en", "English")),
       updateRow,
       update?.message ? h("div", { class: `setting-msg${update.error ? " error" : ""}` }, update.message) : null,
+      h(
+        "div",
+        { class: "setting-row" },
+        h("span", { class: "setting-name" }, t("priceLogName")),
+        h("button", { class: `search${priceLog ? " dirty" : ""}`, onclick: () => void setPriceLog(true) }, t("on")),
+        h("button", { class: `search${priceLog ? "" : " dirty"}`, onclick: () => void setPriceLog(false) }, t("off")),
+      ),
+      h("div", { class: "setting-hint" }, t("priceLogHint")),
       session
         ? h(
             "button",
@@ -1341,6 +1358,7 @@ void tauriCall<AppSettings>("app_settings_get")
     if (!s) return;
     hotkey = s.hotkey || hotkey;
     appVersion = s.version;
+    priceLog = s.price_log === true;
     setLang(s.language ?? detectLang());
   })
   .catch(() => undefined);

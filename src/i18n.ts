@@ -25,6 +25,13 @@ const DICT = {
   settings: { th: "ตั้งค่า", en: "Settings" },
   hotkeyName: { th: "ปุ่มเช็คราคา", en: "Price check key" },
   languageName: { th: "ภาษา", en: "Language" },
+  priceLogName: { th: "บันทึก log การเช็คราคา", en: "Price-check log" },
+  priceLogHint: {
+    th: "เปิดไว้เมื่ออยากส่งปัญหาราคาผิดให้ผู้พัฒนา: เก็บไฟล์ไว้ในเครื่องเท่านั้น (%APPDATA%\\com.poelite.overlay\\) ปิดแล้วไฟล์จะถูกลบ",
+    en: "Turn on to report a wrong price: kept on this PC only (%APPDATA%\\com.poelite.overlay\\). Turning it off deletes the file.",
+  },
+  on: { th: "เปิด", en: "On" },
+  off: { th: "ปิด", en: "Off" },
   pressKey: { th: "กดปุ่มที่ต้องการ…", en: "Press a key…" },
   change: { th: "เปลี่ยน", en: "Change" },
   cancel: { th: "ยกเลิก", en: "Cancel" },

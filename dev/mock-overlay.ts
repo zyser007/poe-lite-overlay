@@ -148,7 +148,11 @@ mockIPC(
       console.log("RESIZE", h);
       return null;
     }
-    if (cmd === "app_settings_get") return { hotkey: "Ctrl+D", language: new URLSearchParams(location.search).get("lang"), version: "0.2.0" };
+    if (cmd === "app_settings_get") return { hotkey: "Ctrl+D", language: new URLSearchParams(location.search).get("lang"), version: "0.2.0", price_log: false };
+    if (cmd === "price_log_set") {
+      console.log("PRICE_LOG", args.enabled);
+      return null;
+    }
     if (cmd === "language_set") { console.log("LANG", args.language); return null; }
     if (cmd === "update_check") return "0.2.1";
     if (cmd === "update_install") throw "demo: no installer in the preview";

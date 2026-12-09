@@ -6,6 +6,7 @@
 //! - The cookie is only ever sent to the stash endpoint below; the URL is built here.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Manager, State};
 
@@ -107,13 +108,39 @@ pub fn stash_history_load(app: AppHandle) -> Result<String, String> {
 }
 
 const PRICE_LOG_FILE: &str = "price-checks.jsonl";
+const PRICE_LOG_OLD_FILE: &str = "price-checks.jsonl.old";
 const PRICE_LOG_MAX_BYTES: u64 = 2 * 1024 * 1024;
 
+/// Whether price checks are logged (a setting, off by default).
+static PRICE_LOG: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn price_log_enabled() -> bool {
+    PRICE_LOG.load(Ordering::Relaxed)
+}
+
+/// Turns the price-check log on or off. Off removes the log files, so nothing is left
+/// behind on PCs that never asked for it.
+pub(crate) fn set_price_log(app: &AppHandle, enabled: bool) {
+    PRICE_LOG.store(enabled, Ordering::Relaxed);
+    if enabled {
+        return;
+    }
+    if let Ok(dir) = app.path().app_data_dir() {
+        for name in [PRICE_LOG_FILE, PRICE_LOG_OLD_FILE] {
+            let _ = std::fs::remove_file(dir.join(name));
+        }
+    }
+}
+
 /// Appends one JSON line describing a price check (item text, unmatched mods, query, result).
-/// Local only, for debugging bad prices. When the file passes 2 MB it is rotated to `.old`.
+/// Local only, for debugging bad prices; does nothing unless the log is turned on.
+/// When the file passes 2 MB it is rotated to `.old`.
 #[tauri::command]
 pub fn price_log_append(app: AppHandle, line: String) -> Result<(), String> {
     use std::io::Write;
+    if !price_log_enabled() {
+        return Ok(());
+    }
     if line.len() > 256 * 1024 || line.contains('\n') {
         return Err("invalid log line".into());
     }
@@ -121,7 +148,7 @@ pub fn price_log_append(app: AppHandle, line: String) -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(PRICE_LOG_FILE);
     if std::fs::metadata(&path).map(|m| m.len() > PRICE_LOG_MAX_BYTES).unwrap_or(false) {
-        let _ = std::fs::rename(&path, path.with_extension("jsonl.old"));
+        let _ = std::fs::rename(&path, dir.join(PRICE_LOG_OLD_FILE));
     }
     let mut f = std::fs::OpenOptions::new()
         .create(true)

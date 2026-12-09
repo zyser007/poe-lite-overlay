@@ -76,6 +76,9 @@ struct Settings {
     hotkey: Option<String>,
     #[serde(default)]
     language: Option<String>,
+    /// Keep a local log of price checks (for reporting a wrong price). Off unless turned on.
+    #[serde(default)]
+    price_log: bool,
 }
 
 fn settings_path(app: &AppHandle) -> Option<std::path::PathBuf> {
@@ -94,6 +97,7 @@ fn save_settings(app: &AppHandle) -> Result<(), String> {
     let settings = Settings {
         hotkey: Some(state.hotkey.lock().unwrap().clone()),
         language: state.language.lock().unwrap().clone(),
+        price_log: stash::price_log_enabled(),
     };
     let path = settings_path(app).ok_or("no app data folder")?;
     if let Some(dir) = path.parent() {
@@ -202,6 +206,7 @@ struct SettingsView {
     hotkey: String,
     language: Option<String>,
     version: String,
+    price_log: bool,
 }
 
 #[tauri::command]
@@ -210,7 +215,15 @@ fn app_settings_get(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
         hotkey: state.hotkey.lock().unwrap().clone(),
         language: state.language.lock().unwrap().clone(),
         version: app.package_info().version.to_string(),
+        price_log: stash::price_log_enabled(),
     }
+}
+
+/// Turns the local price-check log on or off; turning it off deletes the log files.
+#[tauri::command]
+fn price_log_set(app: AppHandle, enabled: bool) -> Result<(), String> {
+    stash::set_price_log(&app, enabled);
+    save_settings(&app)
 }
 
 /// Saves the UI language, relabels the tray and tells every open window.
@@ -599,6 +612,8 @@ pub fn run() {
             migrate_old_data(app.handle());
             let saved = load_settings(app.handle());
             set_language(&app.state::<AppState>(), saved.language.clone());
+            // Off by default: also clears logs that versions up to 0.2.4 always wrote.
+            stash::set_price_log(app.handle(), saved.price_log);
             // Saved hotkey, falling back to Ctrl+D if it's missing, invalid or taken.
             let saved = saved.hotkey.filter(|s| parse_hotkey(s).is_ok());
             let mut hotkey = saved.unwrap_or_else(|| DEFAULT_HOTKEY.to_string());
@@ -682,6 +697,7 @@ pub fn run() {
             stash::stash_history_load,
             stash::stash_history_save,
             stash::price_log_append,
+            price_log_set,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
