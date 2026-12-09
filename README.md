@@ -1,7 +1,7 @@
 # PoE Lite Overlay
 
-Lightweight, standalone price checker for **Path of Exile 1 and 2**. Uses about 60–80 MB of RAM.
-เช็คราคาไอเทม Path of Exile 1 และ 2 แบบเบาๆ ทำงานได้ด้วยตัวเอง ใช้ RAM ประมาณ 60–80 MB
+Lightweight, standalone price checker for **Path of Exile 1 and 2**. No ads, about 60–80 MB of RAM.
+เช็คราคาไอเทม Path of Exile 1 และ 2 แบบเบาๆ ทำงานได้ด้วยตัวเอง ไม่มีโฆษณา ใช้ RAM ประมาณ 60–80 MB
 
 [ภาษาไทย](#ภาษาไทย) · [English](#english) · [Development](#development)
 
