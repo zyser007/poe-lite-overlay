@@ -25,7 +25,9 @@ param(
   [switch]$Publish
 )
 
-$ErrorActionPreference = "Stop"
+# Native tools (npx, git, gh) print progress on stderr, which Windows PowerShell turns into
+# errors under "Stop". Judge them by $LASTEXITCODE instead; cmdlets use -ErrorAction Stop.
+$ErrorActionPreference = "Continue"
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 $keyPath = Join-Path $env:USERPROFILE ".tauri\poe-lite-overlay.key"
@@ -59,12 +61,12 @@ $nsis = "src-tauri\target\release\bundle\nsis"
 $built = Get-ChildItem $nsis -Filter "*_${Version}_x64-setup.exe" | Select-Object -First 1
 if (-not $built) { throw "installer for $Version not found in $nsis" }
 $out = Join-Path $root "release\$Version"
-New-Item -ItemType Directory -Force $out | Out-Null
+New-Item -ItemType Directory -Force $out -ErrorAction Stop | Out-Null
 # No spaces in the uploaded name, so the download URL needs no escaping.
 $fileName = "PoE-Lite-Overlay_${Version}_x64-setup.exe"
-Copy-Item $built.FullName (Join-Path $out $fileName) -Force
+Copy-Item $built.FullName (Join-Path $out $fileName) -Force -ErrorAction Stop
 $signature = [IO.File]::ReadAllText("$($built.FullName).sig").Trim()
-Copy-Item "$($built.FullName).sig" (Join-Path $out "$fileName.sig") -Force
+Copy-Item "$($built.FullName).sig" (Join-Path $out "$fileName.sig") -Force -ErrorAction Stop
 
 $latest = [ordered]@{
   version   = $Version
@@ -88,13 +90,14 @@ if (-not $Publish) {
 
 Write-Host "== publish v$Version to $Repo"
 git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json
-git commit -m "Release v$Version"
-git tag "v$Version"
-git push origin HEAD --tags
+git commit -m "Release v$Version"; if ($LASTEXITCODE) { throw "git commit failed" }
+git tag "v$Version"; if ($LASTEXITCODE) { throw "git tag failed" }
+git push origin HEAD --tags; if ($LASTEXITCODE) { throw "git push failed" }
 # Notes go through a file: Windows PowerShell mangles quotes in native arguments.
 $notesFile = Join-Path $out "notes.md"
 $notesText = if ($Notes) { $Notes } else { "v$Version" }
 [IO.File]::WriteAllText($notesFile, $notesText, (New-Object Text.UTF8Encoding($false)))
 gh release create "v$Version" --repo $Repo --title "v$Version" --notes-file $notesFile `
   (Join-Path $out $fileName) (Join-Path $out "$fileName.sig") (Join-Path $out "latest.json")
+if ($LASTEXITCODE) { throw "gh release create failed" }
 Write-Host "== done: https://github.com/$Repo/releases/tag/v$Version"
