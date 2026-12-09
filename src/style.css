@@ -1,0 +1,934 @@
+/* Layout modelled on PoE Overlay's evaluate window (PoE-Overlay-Community-Fork, MIT).
+   No game art or bundled fonts: headers are drawn in CSS and text uses fonts that ship
+   with Windows, so the app can be shared freely. */
+
+:root {
+  --bg: rgba(12, 12, 12, 0.96);
+  --frame: rgba(0, 0, 0, 0.88);
+  --box: #121212;
+  --box-border: #2e2e2e;
+  --text: #e2e2e2;
+  --muted: #8a8a8a;
+  --accent: #c8aa6e;
+  --error: #e5735f;
+  --up: #6ec46e;
+  --down: #e5735f;
+  --vals: 118px; /* width of the min/max column outside the frame */
+  /* Windows fonts only (shipped with the OS, never bundled). */
+  --serif: "Palatino Linotype", "Book Antiqua", Constantia, Georgia, serif;
+
+  /* in-game colours (same values as PoE Overlay's _variables.scss) */
+  --grey: #7f7f7f;
+  --purple: #8888ff;
+  --blue: #b4b4ff;
+  --fractured: #a29162;
+  --rarity-normal: #c8c8c8;
+  --rarity-magic: #8888ff;
+  --rarity-rare: #ffff77;
+  --rarity-unique: #af6025;
+  --rarity-currency: #aa9e82;
+  --rarity-gem: #1ba29b;
+  --rarity-card: #0ebaff;
+
+  font-family: "Segoe UI", "Leelawadee UI", Tahoma, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+/* Height follows the content (the window is resized to fit); at the screen limit
+   the results list is what shrinks and scrolls. */
+.panel {
+  position: relative;
+  isolation: isolate;
+  height: auto;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* The dark window box (440px). The min/max column (--vals) sits outside it on the right,
+   over the game, like PoE Overlay's evaluate window. */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--vals) 0 0;
+  background: var(--bg);
+  border: 1px solid #333;
+  border-radius: 6px;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Everything except the frame lines stays inside the box. */
+.titlebar {
+  margin-right: var(--vals);
+  border-radius: 6px 6px 0 0;
+}
+.body > :not(.top):not(.frame),
+.top > :not(.frame-scroll) {
+  margin-right: calc(var(--vals) + 8px);
+}
+.fline .fcell {
+  margin-right: 8px;
+}
+.fline.head {
+  align-items: stretch;
+}
+.fline.head .frame-header {
+  margin-right: 8px;
+}
+
+/* ---------- title bar (drag handle) ---------- */
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  background: #1a1a1a;
+  border-bottom: 1px solid #2a2a2a;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: move;
+}
+
+.titlebar .app {
+  margin-right: 2px;
+}
+
+.titlebar .league {
+  background: none;
+  border: none;
+  color: var(--text);
+  text-decoration: underline;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  max-width: 160px;
+}
+
+.titlebar .league option {
+  background: #1a1a1a;
+}
+
+.titlebar .game {
+  margin-left: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.close {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.titlebar {
+  position: relative;
+}
+
+.close:hover {
+  color: var(--text);
+}
+
+/* ---------- body: top part is fixed, only the results list scrolls ---------- */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 8px 8px;
+}
+
+/* .top keeps its natural height (fitWindow caps it only when even ~5 result rows
+   wouldn't fit); the results list is what shrinks first. */
+.top {
+  flex: 0 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Only the frame shrinks/scrolls inside .top; mode bar and estimate keep their height. */
+.frame-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.top > .modebar,
+.top > .estimate,
+.results-head,
+.filters {
+  flex-shrink: 0;
+}
+
+.top > .estimate {
+  margin-top: 8px;
+}
+
+.frame-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.frame-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+.results {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--box-border);
+  border-radius: 4px;
+  background: var(--box);
+}
+
+/* While measuring the natural height of everything (see fitWindow in main.ts). */
+.panel.measure,
+.panel.measure .top {
+  max-height: none;
+}
+.panel.measure .frame-scroll,
+.panel.measure .results {
+  flex: none;
+  overflow: visible;
+}
+
+.top::-webkit-scrollbar,
+.results::-webkit-scrollbar {
+  width: 6px;
+}
+.top::-webkit-scrollbar-thumb,
+.results::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+/* ---------- item frame ---------- */
+.frame {
+  font-family: var(--serif);
+  font-variant: small-caps;
+  color: var(--grey);
+  text-align: center;
+}
+
+/* Tooltip header, drawn in CSS: a bar tinted with the rarity colour (--hc, "r, g, b"),
+   with a diamond ornament at each end. */
+.frame-header {
+  --hc: 200, 200, 200;
+  position: relative;
+  margin-right: calc(var(--vals) + 8px);
+  height: 33px;
+  padding: 0 30px;
+  font-size: 19px;
+  line-height: 1em;
+  background:
+    linear-gradient(to right, rgba(var(--hc), 0.22), rgba(var(--hc), 0.07) 18%, rgba(var(--hc), 0.07) 82%, rgba(var(--hc), 0.22)),
+    linear-gradient(to bottom, rgba(var(--hc), 0.18), rgba(0, 0, 0, 0.9) 45%, rgba(var(--hc), 0.12)),
+    #080808;
+  border-top: 1px solid rgba(var(--hc), 0.75);
+  border-bottom: 1px solid rgba(var(--hc), 0.75);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.8), inset 0 0 0 2px rgba(var(--hc), 0.18);
+}
+
+.frame-header::before,
+.frame-header::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -5px;
+  transform: rotate(45deg);
+  background: #000;
+  border: 1px solid rgba(var(--hc), 0.9);
+  box-shadow: 0 0 4px rgba(var(--hc), 0.5);
+}
+.frame-header::before { left: 10px; }
+.frame-header::after { right: 10px; }
+.frame-header.has-influence::before,
+.frame-header.has-influence::after {
+  display: none;
+}
+
+/* Influence badges at both ends of the header. */
+.frame-header .influence {
+  position: absolute;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 50%;
+  font: 700 12px/20px "Segoe UI", sans-serif;
+  font-variant: normal;
+  text-align: center;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 6px var(--ic);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 60%), var(--ic);
+}
+.frame-header .influence.left { left: 5px; }
+.frame-header .influence.right { right: 5px; }
+.inf-shaper { --ic: #2f5fd0; }
+.inf-elder { --ic: #7d3fb8; }
+.inf-crusader { --ic: #c9a227; }
+.inf-hunter { --ic: #3f9a46; }
+.inf-redeemer { --ic: #2f9fd0; }
+.inf-warlord { --ic: #c8552a; }
+
+.frame-header .name {
+  padding: 7px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.frame-header.double {
+  height: 53px;
+}
+
+.frame-header.double .name {
+  height: 22px;
+  padding: 5px 0 0;
+}
+
+.frame-header.double .name + .name {
+  padding: 0;
+}
+
+/* header tint and text colour per rarity */
+.frame-header.normal { --hc: 200, 200, 200; color: var(--rarity-normal); }
+.frame-header.magic { --hc: 110, 110, 220; color: var(--rarity-magic); }
+.frame-header.rare { --hc: 190, 170, 80; color: var(--rarity-rare); }
+.frame-header.unique { --hc: 175, 96, 37; color: var(--rarity-unique); }
+.frame-header.gem { --hc: 27, 162, 155; color: var(--rarity-gem); }
+.frame-header.currency { --hc: 170, 158, 130; color: var(--rarity-currency); }
+.frame-header.card { --hc: 14, 186, 255; color: #cfeeff; }
+
+.flines {
+  display: flex;
+  flex-direction: column;
+}
+
+.fline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--vals);
+  align-items: stretch;
+}
+
+.fcell {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  background: var(--frame);
+  padding: 0 2px;
+  font-size: 15px;
+  line-height: 17px;
+}
+
+.fline:last-child .fcell {
+  padding-bottom: 6px;
+}
+
+.fline:first-child .fcell {
+  padding-top: 4px;
+}
+
+.fcontent {
+  padding: 1px 0;
+}
+
+.gutter {
+  font-family: "Segoe UI", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: left;
+  padding-left: 4px;
+}
+
+.fvalues {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 1px 0 1px 6px;
+  align-items: center;
+}
+
+/* clickable lines (PoE Overlay ".query") */
+.q {
+  display: inline-block;
+  cursor: pointer;
+  border-radius: 2px;
+  padding: 0 3px;
+  margin-bottom: 2px;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.q:hover {
+  background-color: rgba(170, 158, 130, 0.15);
+}
+
+.q.active {
+  background-color: rgba(170, 158, 130, 0.3);
+  outline: 1px solid;
+}
+
+.pname {
+  color: var(--grey);
+}
+
+.pval {
+  color: #fff;
+}
+
+.pval.aug {
+  color: var(--purple);
+}
+
+.rarity.r-unique .pval { color: var(--rarity-unique); }
+.rarity.r-rare .pval { color: var(--rarity-rare); }
+.rarity.r-magic .pval { color: var(--rarity-magic); }
+.rarity.r-normal .pval { color: var(--rarity-normal); }
+.rarity.r-gem .pval { color: var(--rarity-gem); }
+.rarity.r-currency .pval,
+.rarity.r-other .pval { color: var(--rarity-currency); }
+.rarity.r-divination-card .pval { color: var(--rarity-card); }
+
+.mod {
+  color: var(--purple);
+  white-space: normal;
+}
+
+.mod.mod-crafted,
+.mod.mod-enchant {
+  color: var(--blue);
+}
+
+.mod.mod-fractured {
+  color: var(--fractured);
+}
+
+.mod.mod-pseudo {
+  color: #a7a7a7;
+}
+
+.mod.unsearchable {
+  color: #555;
+  font-style: italic;
+}
+
+.flag {
+  color: var(--purple);
+}
+
+/* In-game colours, sampled from the game: Corrupted #d20000 (box #86462a), Foulborn #cd1684 */
+.flag.corrupted,
+.flag.corrupted.active {
+  color: #d20000;
+  background-color: #010101;
+  outline: 1px solid #86462a;
+}
+
+.flag.foulborn,
+.flag.foulborn.active,
+.mod.mutated {
+  color: #cd1684;
+}
+
+.flag.foulborn.active {
+  outline-color: #cd1684;
+}
+
+.hidden-toggle {
+  font-family: "Segoe UI", sans-serif;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.hidden-toggle:hover {
+  color: var(--text);
+}
+
+.g-roll { color: #b47cff; }
+.g-imp { color: var(--purple); }
+.g-prefix { color: #c0504d; }
+.g-prefix.good { color: #ff6b6b; }
+.g-suffix { color: #4f81bd; }
+.g-suffix.good { color: #7fb2ff; }
+
+/* separators (simplified from PoE Overlay's per-rarity gradients) */
+.sepcell {
+  display: block;
+  padding: 2px 0;
+}
+
+.frame-sep {
+  height: 2px;
+  width: 220px;
+  margin: 2px auto;
+  background: linear-gradient(to right, transparent, #5a4d3f 35%, #5a4d3f 65%, transparent);
+}
+.frame-sep.unique { background: linear-gradient(to right, transparent, #7a4319 35%, #7a4319 65%, transparent); }
+.frame-sep.rare { background: linear-gradient(to right, transparent, #75683a 35%, #75683a 65%, transparent); }
+.frame-sep.magic { background: linear-gradient(to right, transparent, #3d3d8a 35%, #3d3d8a 65%, transparent); }
+.frame-sep.gem { background: linear-gradient(to right, transparent, #136b66 35%, #136b66 65%, transparent); }
+
+input.num {
+  width: 100%;
+  min-width: 0;
+  height: 20px;
+  background: #1e1e1e;
+  color: var(--text);
+  border: 1px solid #3a3a3a;
+  border-radius: 2px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 12px;
+}
+
+input.num::placeholder {
+  color: #555;
+}
+
+input.num:focus {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---------- mode + search ---------- */
+.modebar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 6px 8px;
+  background: var(--frame);
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.radio input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+button.search {
+  font: inherit;
+  font-weight: 600;
+  padding: 3px 14px;
+  border-radius: 3px;
+  border: 1px solid #555;
+  background: #1e1e1e;
+  color: var(--text);
+  cursor: pointer;
+}
+
+button.search.dirty {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #111;
+}
+
+button.search:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- estimated value ---------- */
+.estimate {
+  background: var(--box);
+  border: 1px solid var(--box-border);
+  border-radius: 4px;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.est-label {
+  font-size: 12px;
+  color: var(--text);
+}
+
+.est-value {
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.est-meta {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.est-meta b {
+  color: var(--text);
+}
+
+.rel-high { color: var(--up) !important; }
+.rel-moderate { color: #e0c060 !important; }
+.rel-low { color: #e59a5f !important; }
+.rel-very-low { color: var(--error) !important; }
+
+.src {
+  margin-top: 4px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.exchange-rate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.rate {
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.swap {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.trend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.spark {
+  width: 90px;
+  height: 22px;
+}
+
+.spark polyline {
+  fill: none;
+  stroke-width: 1.5;
+  stroke: var(--muted);
+}
+
+.spark.up polyline { stroke: var(--up); }
+.spark.down polyline { stroke: var(--down); }
+
+img.cur {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.est-value img.cur,
+.rate img.cur {
+  width: 28px;
+  height: 28px;
+}
+
+.cur-text {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---------- results ---------- */
+.results-head {
+  display: grid;
+  grid-template-columns: 70px 1fr 30px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.results-head .from {
+  text-align: center;
+}
+
+.results-head a {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.icon-btn:hover {
+  color: var(--text);
+}
+
+.filters {
+  display: flex;
+  gap: 8px;
+}
+
+.filters select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  background: #161616;
+  color: var(--text);
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 0 8px;
+  font: inherit;
+}
+
+table.listings {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+table.listings th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #262626;
+  color: var(--text);
+  font-weight: 500;
+  font-size: 12px;
+  height: 32px;
+  padding: 0 8px;
+  text-align: right;
+}
+
+table.listings td {
+  height: 32px;
+  padding: 0 8px;
+  border-top: 1px solid #222;
+  text-align: right;
+  white-space: nowrap;
+}
+
+table.listings tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+table.listings tbody tr:hover td {
+  background: rgba(170, 158, 130, 0.12);
+}
+
+table.listings td.price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+table.listings td.price .amt {
+  margin-right: 3px;
+}
+
+table.listings .acc {
+  text-align: left;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+table.listings .num {
+  font-variant-numeric: tabular-nums;
+}
+
+table.listings .stock {
+  color: #6fb3e0;
+}
+
+table.listings .when {
+  color: var(--muted);
+}
+
+.status {
+  color: var(--muted);
+  padding: 10px;
+}
+
+.status.error {
+  color: var(--error);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.up {
+  color: var(--up);
+}
+
+.down {
+  color: var(--down);
+}
+
+/* ---------- settings ---------- */
+.gear {
+  position: absolute;
+  right: 30px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gear:hover {
+  color: var(--text);
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 8px 10px;
+}
+
+.settings h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-variant: small-caps;
+  font-size: 18px;
+  font-weight: normal;
+  color: var(--accent);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting-name {
+  min-width: 90px;
+}
+
+kbd.hotkey {
+  min-width: 150px;
+  padding: 4px 10px;
+  border: 1px solid #555;
+  border-radius: 3px;
+  background: #0c0c0c;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text);
+}
+
+kbd.hotkey.capturing {
+  border-color: var(--accent);
+  color: var(--accent);
+  animation: hotkey-blink 1s ease-in-out infinite;
+}
+
+@keyframes hotkey-blink {
+  50% {
+    border-color: #555;
+  }
+}
+
+.setting-hint {
+  color: var(--muted);
+}
+
+.setting-msg {
+  color: var(--up);
+}
+
+.setting-msg.error {
+  color: var(--error);
+}
+
+.settings .back {
+  align-self: flex-start;
+}
+
+/* rarity filter beside the header, in the outside column */
+.head-values {
+  grid-template-columns: 1fr;
+}
+
+/* The min/max strip outside the box: one see-through dark panel behind the inputs,
+   from the rarity filter down to the last line (PoE Overlay style). Every row has a
+   values cell, so the cells' backgrounds join into one panel. */
+.frame.evaluate .fvalues {
+  background: rgba(10, 10, 10, 0.82);
+  padding-right: 5px;
+}
+.frame.evaluate > .fline:first-child .fvalues {
+  border-top-right-radius: 6px;
+  padding-top: 4px;
+}
+.frame.evaluate .flines > .fline:last-child .fvalues {
+  border-bottom-right-radius: 6px;
+  padding-bottom: 6px;
+}
+
+select.rarity-select {
+  width: 100%;
+  height: 20px;
+  background: #1e1e1e;
+  color: var(--text);
+  border: 1px solid #3a3a3a;
+  border-radius: 2px;
+  font-family: "Segoe UI", "Leelawadee UI", sans-serif;
+  font-size: 12px;
+  padding: 0 2px;
+}
+
+select.rarity-select:focus {
+  outline: 1px solid var(--accent);
+}

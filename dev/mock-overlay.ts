@@ -1,0 +1,176 @@
+// Dev-only preview of the price-check overlay in a normal browser, with canned API data.
+// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint (default paw).
+// Stats/filters are the real PoE1 trade data (dev/data, not committed), so matching is real.
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import * as S from "../tests/samples";
+import filters from "./data/filters-poe1.json";
+import stats from "./data/stats-poe1.json";
+import { CATACLYSM_PAW, SVALINN } from "./real-items";
+
+const CHAOS = "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png";
+const DIVINE = "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MX1d/ec48896769/CurrencyModValues.png";
+const OMEN = "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQXptZXJpL1Zvb2Rvb09tZW5zMUJsdWUiLCJzY2FsZSI6MX1d/7af7f24083/VoodooOmens1Blue.png";
+
+const OMEN_TEXT = `Item Class: Stackable Currency
+Rarity: Currency
+Omen of Amelioration
+--------
+Stack Size: 1/10
+--------
+While this item is active in your inventory your next Orb of Annulment will...
+`;
+
+const FOULBORN_CORRUPTED = `Item Class: Rings
+Rarity: Unique
+Foulborn Thief's Torment
+Prismatic Ring
+--------
+Requirements:
+Level: 30
+--------
+Item Level: 84
+--------
+{ Implicit Modifier — Elemental, Resistance }
++10(8-10)% to all Elemental Resistances (implicit)
+--------
+{ Unique Modifier — Life }
++80(70-80) to maximum Life
+{ Foulborn Unique Modifier }
+20% of Physical Damage from Hits taken as Chaos Damage (mutated)
+--------
+Corrupted
+`;
+
+const INFLUENCED = `Item Class: Rune Daggers
+Rarity: Rare
+Glyph Thirst
+Boot Blade
+--------
+Physical Damage: 15-59
+Attacks per Second: 1.40
+--------
+Item Level: 83
+--------
+{ Prefix Modifier "Magister's" (Tier: 1) — Caster, Gem }
++1 to Level of all Spell Skill Gems
+{ Suffix Modifier "of Destruction" (Tier: 1) — Damage, Critical }
++37(35-38)% to Global Critical Strike Multiplier
+--------
+Redeemer Item
+`;
+
+const BLUEPRINT = `Item Class: Blueprints
+Rarity: Magic
+Instantaneous Blueprint: Tunnels of Miring
+--------
+Area Level: 83
+Wings Revealed: 1/4
+Escape Routes Revealed: 1/8
+Reward Rooms Revealed: 3/28
+Requires Brute Force (Level 1)
+--------
+Item Level: 85
+--------
+{ Prefix Modifier "Instantaneous" (Tier: 1) }
+Lockdown occurs immediately when Alert Level is full — Unscalable Value
+{ Suffix Modifier "of Miring" (Tier: 1) — Attack }
+Monsters have 50% increased Accuracy Rating
+`;
+
+const samples: Record<string, string> = {
+  blueprint: BLUEPRINT,
+  influenced: INFLUENCED,
+  foulborn: FOULBORN_CORRUPTED,
+  paw: CATACLYSM_PAW,
+  svalinn: SVALINN,
+  currency: OMEN_TEXT,
+  rare: S.POE1_ADV_RARE_RING,
+  unique: S.POE1_TABULA,
+};
+const which = new URLSearchParams(location.search).get("item") ?? "paw";
+
+const json = (body: unknown) => ({ status: 200, headers: {}, body: JSON.stringify(body) });
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+const listing = (amount: number, currency: string, account: string, min: number, ilvl: number, q: number) => ({
+  id: Math.random().toString(36),
+  listing: { indexed: ago(min), account: { name: account }, price: { type: "~b/o", amount, currency } },
+  item: { ilvl, properties: [{ name: "Quality", values: [[`+${q}%`, 1]] }] },
+});
+const accounts = Array.from({ length: 10 }, (_, i) => `Exile_${String.fromCharCode(65 + i)}#${1000 + i * 7}`); // made-up sellers
+const prices: [number, string][] =
+  which === "svalinn"
+    ? [[20, "divine"], [21, "divine"], [22, "divine"], [22, "divine"], [22, "divine"], [24, "divine"], [25, "divine"], [27, "divine"], [30, "divine"], [32, "divine"]]
+    : [[30, "chaos"], [45, "chaos"], [148, "chaos"], [1, "divine"], [2, "divine"], [3, "divine"], [3, "divine"], [5, "divine"], [8, "divine"], [12, "divine"]];
+
+mockWindows("overlay");
+mockIPC(
+  (cmd, args: any) => {
+    const url = String(args?.url ?? "");
+    // Emulate the Tauri window being resized to the content height.
+    if (cmd === "overlay_resize") {
+      const h = Math.min(Number(args.height), 1000);
+      document.documentElement.style.height = document.body.style.height = `${h}px`;
+      console.log("RESIZE", h);
+      return null;
+    }
+    if (cmd === "app_settings_get") return { hotkey: "Ctrl+D", language: new URLSearchParams(location.search).get("lang"), version: "0.2.0" };
+    if (cmd === "language_set") { console.log("LANG", args.language); return null; }
+    if (cmd === "update_check") return "0.2.1";
+    if (cmd === "update_install") throw "demo: no installer in the preview";
+    if (cmd === "hotkey_set") {
+      console.log("HOTKEY_SET", args.hotkey);
+      if (args.hotkey === "Ctrl+Alt+K") throw "ใช้ Ctrl+Alt+K ไม่ได้ (โปรแกรมอื่นอาจใช้อยู่)";
+      return args.hotkey;
+    }
+    if (cmd === "hotkey_capture") {
+      console.log("CAPTURE", args.active);
+      return null;
+    }
+    if (cmd !== "poe_request") return null;
+    if (url.includes("/data/stats")) return json(stats);
+    if (url.includes("/data/items")) return json({ result: [] });
+    if (url.includes("/data/leagues")) return json({ result: [{ id: "Covens" }, { id: "Standard" }] });
+    if (url.includes("/data/filters")) return json(filters);
+    if (url.includes("/data/static"))
+      return json({ result: [{ id: "Currency", entries: [{ id: "divine", text: "Divine Orb" }, { id: "chaos", text: "Chaos Orb" }, { id: "omen-of-amelioration", text: "Omen of Amelioration" }] }] });
+    if (url.includes("poe.ninja") && url.includes("type=Currency"))
+      return json({
+        core: { items: [{ id: "chaos", name: "Chaos Orb", image: CHAOS }, { id: "divine", name: "Divine Orb", image: DIVINE }] },
+        lines: [{ id: "divine", primaryValue: 195 }],
+        items: [],
+      });
+    if (url.includes("poe.ninja") && url.includes("type=Omen"))
+      return json({
+        lines: [{ id: "omen-of-amelioration", primaryValue: 105.6, volumePrimaryValue: 79116, sparkline: { totalChange: 38.56, data: [22.78, 24.52, 20.77, 17.98, 24, 35.77, 38.56] } }],
+        items: [{ id: "omen-of-amelioration", name: "Omen of Amelioration", image: OMEN }],
+      });
+    if (url.includes("/exchange/")) {
+      const offers: Record<string, unknown> = {};
+      [[1, 1], [2, 3], [3, 1], [5, 1], [15, 2], [20, 1], [20, 8], [25, 1], [30, 1], [45, 1]].forEach(([price, stock], i) => {
+        offers[`r${i}`] = {
+          listing: {
+            indexed: ago(i * 37 + 5),
+            account: { name: accounts[i % accounts.length] },
+            offers: [{ exchange: { currency: "chaos", amount: price }, item: { currency: "omen-of-amelioration", amount: 1, stock } }],
+          },
+        };
+      });
+      return json({ id: "ex1", total: 24, result: offers });
+    }
+    if (url.includes("/search/")) {
+      console.log("SEARCH", args.body);
+      return json({ id: "abc", total: which === "svalinn" ? 32 : 57, result: Array.from({ length: 10 }, (_, i) => `id${i}`) });
+    }
+    if (url.includes("/fetch/"))
+      return json({ result: prices.map(([a, c], i) => listing(a, c, accounts[i], [0, 4, 600, 300, 660, 1440, 5760, 25000, 14400, 720][i], 84 + (i % 3), i % 2 ? 20 : 0)) });
+    return json({ lines: [], items: [] });
+  },
+  { shouldMockEvents: true },
+);
+
+document.documentElement.style.background = "#3a4a3a"; // stand-in for the game behind the overlay
+await import("../src/main");
+const panel = document.getElementById("panel")!;
+panel.style.width = "560px";
+await emit("price-check", { text: samples[which] ?? samples.paw, game: "poe1" });

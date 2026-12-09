@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions for the overlay window",
+  "windows": ["overlay", "stash"],
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
+}
