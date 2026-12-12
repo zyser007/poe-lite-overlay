@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, pickPair, type Getter } from "../src/ninja";
+import { cdnImage, loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, pickPair, type Getter } from "../src/ninja";
+import { indexStatics } from "../src/api";
 import { parseItemText, parseModHeader, stripRanges } from "../src/parser";
 import { wikiDropEnabled, wikiUniquesUrl } from "../src/wiki";
 import { RateLimiter, RateLimitedError, parseRestriction, parseRules } from "../src/ratelimit";
@@ -649,6 +650,25 @@ describe("poe.ninja", () => {
     urls.length = 0;
     await ninjaUniqueIcons(get, "poe1", "LeagueD", "One Hand Axes", ["Dreadarc"]);
     expect(urls.filter((u) => u.includes("Standard"))).toEqual([]);
+  });
+});
+
+describe("currency art", () => {
+  it("only uses GGG's CDN (the overlay's CSP blocks other hosts)", () => {
+    expect(cdnImage("/gen/image/abc/Exalted.png")).toBe("https://web.poecdn.com/gen/image/abc/Exalted.png");
+    expect(cdnImage("https://web.poecdn.com/gen/image/x.png")).toBe("https://web.poecdn.com/gen/image/x.png");
+    // poe.ninja's PoE2 data (December 2026) drew a broken image here.
+    expect(cdnImage("https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp")).toBeUndefined();
+    expect(cdnImage(undefined)).toBeUndefined();
+  });
+
+  it("takes art from the trade site's static data", () => {
+    const { staticIds, staticImages } = indexStatics({
+      result: [{ id: "Currency", entries: [{ id: "exalted", text: "Exalted Orb", image: "/gen/image/WzI1/ad7c/CurrencyAddModToRare.png" }, { id: "chaos", text: "Chaos Orb" }] }],
+    });
+    expect(staticIds.get("Exalted Orb")).toBe("exalted");
+    expect(staticImages.get("exalted")).toBe("https://web.poecdn.com/gen/image/WzI1/ad7c/CurrencyAddModToRare.png");
+    expect(staticImages.has("chaos")).toBe(false);
   });
 });
 

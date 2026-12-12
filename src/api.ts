@@ -2,7 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
-import { loadCurrency, loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, type Getter, type NinjaPrice } from "./ninja";
+import { cdnImage, loadCurrency, loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, type Getter, type NinjaPrice } from "./ninja";
 import type { Game, ParsedItem } from "./parser";
 import { RateLimiter } from "./ratelimit";
 import { wikiDropEnabled } from "./wiki";
@@ -91,13 +91,29 @@ export interface GameData {
   categories: Set<string>;
   /** Display name -> static trade id ("Divine Orb" -> "divine"). */
   staticIds: Map<string, string>;
+  /** Static trade id -> its art on GGG's CDN (from the trade site's own data). */
+  staticImages: Map<string, string>;
 }
 
 interface StaticResponse {
-  result: { id: string; entries: { id: string; text: string }[] }[];
+  result: { id: string; entries: { id: string; text: string; image?: string }[] }[];
 }
 interface FiltersResponse {
   result: { id: string; filters: { id: string; option?: { options: { id: string | null }[] } }[] }[];
+}
+
+/** Names and art of everything with a static trade id (currency, fragments, ...). */
+export function indexStatics(statics: StaticResponse): { staticIds: Map<string, string>; staticImages: Map<string, string> } {
+  const staticIds = new Map<string, string>();
+  const staticImages = new Map<string, string>();
+  for (const group of statics.result) {
+    for (const e of group.entries) {
+      if (e.text && !staticIds.has(e.text)) staticIds.set(e.text, e.id);
+      const image = cdnImage(e.image);
+      if (image && !staticImages.has(e.id)) staticImages.set(e.id, image);
+    }
+  }
+  return { staticIds, staticImages };
 }
 
 const cache = new Map<Game, Promise<GameData>>();
@@ -119,16 +135,14 @@ export function loadGameData(game: Game): Promise<GameData> {
       for (const o of typeFilters?.filters.find((f) => f.id === "category")?.option?.options ?? []) {
         if (o.id) categories.add(o.id);
       }
-      const staticIds = new Map<string, string>();
-      for (const group of statics.result) {
-        for (const e of group.entries) if (e.text && !staticIds.has(e.text)) staticIds.set(e.text, e.id);
-      }
+      const { staticIds, staticImages } = indexStatics(statics);
       return {
         stats: buildStatIndex(stats),
         bases: buildBaseTypeIndex(items),
         leagues: leagues.result.map((l) => l.id),
         categories,
         staticIds,
+        staticImages,
       };
     })();
     // Don't cache failures: let the next price check retry.
@@ -185,8 +199,11 @@ export function getRates(game: Game, league: string, data: GameData): Promise<Ra
   return loadRates(ninjaGet, game, league, data.staticIds);
 }
 
-export function getCurrency(game: Game, league: string, data: GameData) {
-  return loadCurrency(ninjaGet, game, league, data.staticIds);
+/** Rates from poe.ninja; currency art from the trade site's data (GGG's CDN) first. */
+export async function getCurrency(game: Game, league: string, data: GameData) {
+  const c = await loadCurrency(ninjaGet, game, league, data.staticIds);
+  for (const [id, url] of data.staticImages) c.icons.set(id, url);
+  return c;
 }
 
 /** Writes one line to the local price-check log (best effort; never throws). */

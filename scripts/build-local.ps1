@@ -1,22 +1,22 @@
 <#
 .SYNOPSIS
-  Builds the current code and installs it on this PC only (nothing is published).
+  Builds an installer of the current code for trying it in the real game (nothing is published).
 
 .EXAMPLE
-  .\scripts\install-local.ps1
-  .\scripts\install-local.ps1 -SkipChecks
+  .\scripts\build-local.ps1
+  .\scripts\build-local.ps1 -SkipChecks
 
 .DESCRIPTION
-  For trying changes in the real game before they go out to everyone. The version number
-  is left alone, so the installed build keeps the last released version: the updater
-  offers nothing until a newer release is published with release.ps1, and then updates
-  this PC like any other.
+  The version number is left alone, so the build keeps the last released version: once
+  installed, the updater offers nothing until a newer release is published with
+  release.ps1, and then updates this PC like any other.
 
   1. Runs the type check and tests (skip with -SkipChecks).
-  2. Builds the NSIS installer (signed with %USERPROFILE%\.tauri\poe-lite-overlay.key,
-     which the build needs because updater artifacts are on).
-  3. Closes the running overlay, installs silently over the current install
-     (settings and logs in %APPDATA%\com.poelite.overlay are kept), and starts it again.
+  2. Builds the NSIS installer (signed with %USERPROFILE%\.tauri\poe-lite-overlay.key, which
+     the build needs because updater artifacts are on).
+  3. Prints the installer's path. Run that installer yourself: an install started from a
+     sandboxed or automated shell can land somewhere Windows Explorer never sees (the
+     desktop shortcut then points at a missing exe).
 #>
 param([switch]$SkipChecks)
 
@@ -47,13 +47,4 @@ try {
 }
 $installer = Get-ChildItem "src-tauri\target\release\bundle\nsis" -Filter "*_${version}_x64-setup.exe" | Select-Object -First 1
 if (-not $installer) { throw "installer for $version not found" }
-
-Write-Host "== install"
-Get-Process poe-lite-overlay -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep -Milliseconds 500
-$p = Start-Process $installer.FullName -ArgumentList "/S" -Wait -PassThru
-if ($p.ExitCode) { throw "installer exited with $($p.ExitCode)" }
-
-$exe = Join-Path $env:LOCALAPPDATA "PoE Lite Overlay\poe-lite-overlay.exe"
-if (-not (Get-Process poe-lite-overlay -ErrorAction SilentlyContinue)) { Start-Process $exe }
-Write-Host "== installed $version ($commit$dirty) at $exe"
+Write-Host "== installer: $($installer.FullName)"

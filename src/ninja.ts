@@ -71,7 +71,16 @@ export interface ExchangeOverview {
 
 /** GGG's image CDN; poe.ninja hands out "/gen/image/..." paths on it. */
 export const POE_CDN = "https://web.poecdn.com";
-export const cdnImage = (path?: string) => (!path ? undefined : path.startsWith("http") ? path : `${POE_CDN}${path}`);
+/**
+ * Art URL on GGG's CDN, or undefined. Other hosts are dropped (the overlay's CSP only allows
+ * web.poecdn.com): poe.ninja's PoE2 data now points at assets.poe.ninja, which drew a
+ * broken image; callers fall back to the trade site's own art or a text label.
+ */
+export const cdnImage = (path?: string) => {
+  if (!path) return undefined;
+  const url = path.startsWith("http") ? path : `${POE_CDN}${path}`;
+  return url.startsWith(`${POE_CDN}/`) ? url : undefined;
+};
 
 export interface UniqueOverview {
   lines: {

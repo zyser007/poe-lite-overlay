@@ -1074,11 +1074,12 @@ function renderEstimate() {
       cur = c;
     }
     const cheap = amount < 1;
+    const itemIcon = s.ninja.icon ?? (s.wantId ? s.data.staticImages.get(s.wantId) : undefined);
     const rate = h(
       "div",
       { class: "rate" },
       cheap ? `${trimNum(1 / amount)} ` : "1 ",
-      s.ninja.icon ? h("img", { class: "cur", src: s.ninja.icon, alt: "" }) : null,
+      itemIcon ? h("img", { class: "cur", src: itemIcon, alt: "" }) : null,
       h("span", { class: "swap" }, " ⇄ "),
       cheap ? "1 " : `${trimNum(amount)} `,
       currencyIcon(s, cur),
