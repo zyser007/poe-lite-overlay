@@ -1,5 +1,6 @@
 // poe.ninja economy data (documented at https://poe.ninja/docs/api).
-// Base unit: chaos for PoE1, divine for PoE2 (each game's "core.primary").
+// Base unit: chaos for PoE1, divine for PoE2. poe.ninja's own "core.primary" may differ
+// (PoE2's is exalted since Dec 2026), so its values go through primaryInBase().
 
 import type { Game, ParsedItem } from "./parser";
 import type { Rates } from "./trade";
@@ -83,6 +84,7 @@ export const cdnImage = (path?: string) => {
 };
 
 export interface UniqueOverview {
+  core?: { primary: string; rates?: Record<string, number> };
   lines: {
     name: string;
     baseType?: string;
@@ -113,6 +115,40 @@ export function cached<T>(get: Getter, url: string): Promise<T> {
 }
 
 const q = encodeURIComponent;
+
+/** Our base unit: chaos for PoE1, divine for PoE2. */
+export const baseCurrency = (game: Game) => (game === "poe1" ? "chaos" : "divine");
+
+/**
+ * How many of our base unit one of poe.ninja's "primary" unit is worth. poe.ninja picks its
+ * own primary per game and has changed it (PoE2 moved from divine to exalted in Dec 2026),
+ * so values are converted rather than assumed. `core.rates[x]` = x per one primary; pages
+ * without rates (unique overviews) borrow them from the Currency page.
+ */
+export async function primaryInBase(
+  get: Getter,
+  game: Game,
+  league: string,
+  core: { primary: string; rates?: Record<string, number> } | undefined,
+): Promise<number | undefined> {
+  const base = baseCurrency(game);
+  if (!core?.primary || core.primary === base) return 1;
+  const own = core.rates?.[base];
+  if (own && own > 0) return own;
+  const cur = await cached<ExchangeOverview>(get, exchangeUrl(game, league, "Currency"));
+  if (cur.core?.primary !== core.primary) return undefined;
+  return currencyPrimaryInBase(game, cur);
+}
+
+/** The same factor read off the Currency page itself (its rates, else the base unit's line). */
+function currencyPrimaryInBase(game: Game, data: ExchangeOverview): number | undefined {
+  const base = baseCurrency(game);
+  if (!data.core?.primary || data.core.primary === base) return 1;
+  const own = data.core.rates?.[base];
+  if (own && own > 0) return own;
+  const v = data.lines.find((l) => l.id === base)?.primaryValue;
+  return v && v > 0 ? 1 / v : undefined;
+}
 
 export function exchangeUrl(game: Game, league: string, type: string) {
   return `${NINJA}/${game}/api/economy/exchange/current/overview?league=${q(league)}&type=${type}`;
@@ -187,9 +223,12 @@ export async function ninjaExchangePrice(
     if (!entry) continue;
     const line = data.lines.find((l) => l.id === entry.id);
     if (!line) continue;
+    const f = await primaryInBase(get, game, league, data.core);
+    if (f === undefined) return undefined;
+    const value = line.primaryValue * f;
     const spark = line.sparkline?.data?.filter((v): v is number => typeof v === "number");
     const price: NinjaPrice = {
-      value: line.primaryValue,
+      value,
       volume: line.volumePrimaryValue,
       source: `poe.ninja ${type}`,
       ...(line.sparkline?.totalChange !== undefined ? { change: line.sparkline.totalChange } : {}),
@@ -198,9 +237,10 @@ export async function ninjaExchangePrice(
     };
     try {
       const details = await cached<ExchangeDetails>(get, exchangeDetailsUrl(game, league, type, entry.detailsId ?? entry.id));
-      // core.rates.divine is divines per chaos (PoE1), so one divine = 1 / that, in chaos.
-      const divineInBase = game === "poe1" ? 1 / (data.core?.rates?.divine ?? 1 / 200) : 1;
-      const pair = pickPair(game, line.primaryValue, divineInBase, details);
+      // core.rates.divine is divines per primary unit, so one divine = f / that, in base units.
+      const divRate = data.core?.rates?.divine;
+      const divineInBase = game === "poe1" ? (divRate ? f / divRate : 200) : 1;
+      const pair = pickPair(game, value, divineInBase, details);
       if (pair) price.pair = pair;
     } catch {
       /* details are a nicety; the overview value is still right */
@@ -230,7 +270,11 @@ export async function ninjaUniquePrice(
     candidates.find((l) => (l.links ?? undefined) === links) ??
     (links === undefined ? undefined : candidates.find((l) => !l.links));
   if (!line) return undefined;
-  const value = game === "poe1" ? line.chaosValue : line.primaryValue;
+  let value = line.chaosValue;
+  if (game !== "poe1" && line.primaryValue !== undefined) {
+    const f = await primaryInBase(get, game, league, data.core);
+    value = f === undefined ? undefined : line.primaryValue * f;
+  }
   if (value === undefined) return undefined;
   return { value, volume: line.listingCount, source: `poe.ninja ${type}` };
 }
@@ -291,7 +335,10 @@ export async function loadCurrency(
   const data = await cached<ExchangeOverview>(get, exchangeUrl(game, league, "Currency"));
   const rates: Rates = new Map();
   const icons = new Map<string, string>();
-  const valueById = new Map(data.lines.map((l) => [l.id, l.primaryValue]));
+  // Base units per poe.ninja primary unit; without it every rate would be off by that factor.
+  const f = currencyPrimaryInBase(game, data);
+  if (f === undefined) throw new Error("poe.ninja currency rates have no base unit");
+  const valueById = new Map(data.lines.map((l) => [l.id, l.primaryValue * f]));
   for (const item of [...(data.core?.items ?? []), ...(data.items ?? [])]) {
     const tradeId = tradeIdsByName.get(item.name);
     if (!tradeId) continue;
@@ -301,6 +348,6 @@ export async function loadCurrency(
     if (icon && !icons.has(tradeId)) icons.set(tradeId, icon);
   }
   // The base unit is worth exactly 1 of itself.
-  rates.set(game === "poe1" ? "chaos" : "divine", 1);
+  rates.set(baseCurrency(game), 1);
   return { rates, icons };
 }

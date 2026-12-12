@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cdnImage, loadRates, ninjaExchangePrice, ninjaUniqueIcons, ninjaUniquePrice, pickPair, type Getter } from "../src/ninja";
 import { indexStatics } from "../src/api";
-import { parseItemText, parseModHeader, stripRanges } from "../src/parser";
+import { parseItemText, parseModHeader, stripRanges, type ParsedItem } from "../src/parser";
 import { wikiDropEnabled, wikiUniquesUrl } from "../src/wiki";
 import { RateLimiter, RateLimitedError, parseRestriction, parseRules } from "../src/ratelimit";
 import {
@@ -31,6 +31,7 @@ import {
   formatValue,
   listingsToRows,
   medianBase,
+  toBase,
   type ExchangeResponse,
   type Listing,
   type Rates,
@@ -616,6 +617,49 @@ describe("poe.ninja", () => {
     const rates = await loadRates(get, "poe1", "LeagueA", new Map([["Divine Orb", "divine"]]));
     expect(rates.get("divine")).toBe(195);
     expect(rates.get("chaos")).toBe(1);
+  });
+
+  it("converts poe.ninja's PoE2 exalted-based values to divines", async () => {
+    // Shape of poe.ninja's PoE2 data since Dec 2026: primary is exalted, not divine.
+    const get = fake({
+      "type=Currency": {
+        core: {
+          primary: "exalted",
+          secondary: "divine",
+          rates: { divine: 1 / 32, chaos: 0.5 },
+          items: [
+            { id: "exalted", name: "Exalted Orb" },
+            { id: "divine", name: "Divine Orb" },
+            { id: "chaos", name: "Chaos Orb" },
+          ],
+        },
+        lines: [
+          { id: "exalted", primaryValue: 1 },
+          { id: "divine", primaryValue: 32 },
+          { id: "chaos", primaryValue: 2 },
+        ],
+        items: [],
+      },
+      "type=UniqueWeapon": {
+        core: { primary: "exalted", rates: {} },
+        lines: [{ name: "Shiversting", baseType: "Bastard Sword", primaryValue: 8 }],
+      },
+    });
+    const ids = new Map([
+      ["Exalted Orb", "exalted"],
+      ["Divine Orb", "divine"],
+      ["Chaos Orb", "chaos"],
+    ]);
+    const rates = await loadRates(get, "poe2", "LeagueC", ids);
+    expect(rates.get("divine")).toBe(1);
+    expect(rates.get("exalted")).toBeCloseTo(1 / 32);
+    expect(rates.get("chaos")).toBeCloseTo(2 / 32);
+    // 5 exalted must read as 5 ex, never "5 div".
+    expect(formatValue("poe2", toBase({ amount: 5, currency: "exalted" }, rates)!, rates)).toBe("5 ex");
+
+    const sword = { rarity: "Unique", name: "Shiversting", typeLine: "Bastard Sword", itemClass: "One Hand Swords" } as ParsedItem;
+    const p = await ninjaUniquePrice(get, "poe2", "LeagueC", sword);
+    expect(p?.value).toBeCloseTo(8 / 32);
   });
 
   it("matches PoE1 uniques by name and link count", async () => {

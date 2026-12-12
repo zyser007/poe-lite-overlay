@@ -5,6 +5,7 @@ import {
   EXCHANGE_TYPES,
   exchangeUrl,
   itemOverviewUrl,
+  primaryInBase,
   UNIQUE_TYPES,
   type ExchangeOverview,
   type Getter,
@@ -71,7 +72,9 @@ export async function buildPriceBook(
   for (const type of exchangeTypes) {
     try {
       const data = await cached<ExchangeOverview>(get, exchangeUrl(game, league, type));
-      const values = new Map(data.lines.map((l) => [l.id, l.primaryValue]));
+      const f = await primaryInBase(get, game, league, data.core);
+      if (f === undefined) throw new Error("no base unit");
+      const values = new Map(data.lines.map((l) => [l.id, l.primaryValue * f]));
       for (const item of data.items ?? []) {
         const value = values.get(item.id);
         if (value !== undefined && !book.exchange.has(item.name)) {
@@ -86,8 +89,10 @@ export async function buildPriceBook(
   for (const type of uniqueTypes) {
     try {
       const data = await cached<UniqueOverview>(get, itemOverviewUrl(game, league, type));
+      const f = game === "poe1" ? 1 : await primaryInBase(get, game, league, data.core);
+      if (f === undefined) throw new Error("no base unit");
       for (const l of data.lines) {
-        const value = game === "poe1" ? l.chaosValue : l.primaryValue;
+        const value = game === "poe1" ? l.chaosValue : l.primaryValue === undefined ? undefined : l.primaryValue * f;
         if (value === undefined) continue;
         const key = `${l.name}|${l.baseType ?? ""}`;
         const list = book.uniques.get(key) ?? [];
