@@ -1,5 +1,6 @@
 // Dev-only preview of the price-check overlay in a normal browser, with canned API data.
-// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint (default paw).
+// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon (default paw).
+// ?limit=1 answers searches with a 30 s rate limit (429) to show the Search countdown.
 // Stats/filters are the real PoE1 trade data (dev/data, not committed), so matching is real.
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
@@ -92,7 +93,32 @@ Unidentified
 `;
 const ONYX_UNIQUES = ["Ashes of the Stars", "Astramentis", "Aul's Uprising", "Carnage Heart", "Crystallised Omniscience", "Eye of Chayula", "Hinekora's Sight", "Impresence", "Leadership's Price", "Presence of Chayula", "Replica Dragonfang's Flight", "Replica Hinekora's Sight", "Solstice Vigil", "Stranglegasp", "The Eternal Struggle", "Yoke of Suffering"];
 
+const WEAPON = `Item Class: One Hand Swords
+Rarity: Rare
+Doom Edge
+Jewelled Foil
+--------
+One Hand Sword
+Quality: +10% (augmented)
+Physical Damage: 60-110 (augmented)
+Elemental Damage: 10-20 (augmented)
+Critical Strike Chance: 5.50%
+Attacks per Second: 1.60
+--------
+Requirements:
+Level: 68
+Dex: 212
+--------
+Item Level: 84
+--------
++25% to Global Critical Strike Multiplier (implicit)
+--------
+100% increased Physical Damage
+Adds 10 to 20 Cold Damage
+`;
+
 const samples: Record<string, string> = {
+  weapon: WEAPON,
   unid: UNID_ONYX,
   blueprint: BLUEPRINT,
   influenced: INFLUENCED,
@@ -217,6 +243,8 @@ mockIPC(
     }
     if (url.includes("/search/")) {
       console.log("SEARCH", args.body);
+      if (new URLSearchParams(location.search).get("limit"))
+        return { status: 429, headers: { "retry-after": "30" }, body: JSON.stringify({ error: { message: "Rate limit exceeded" } }) };
       return json({ id: "abc", total: which === "svalinn" ? 32 : 57, result: Array.from({ length: 10 }, (_, i) => `id${i}`) });
     }
     if (url.includes("/fetch/"))

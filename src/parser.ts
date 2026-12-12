@@ -86,6 +86,10 @@ export interface ParsedItem {
   augmented: string[];
   physDps?: number;
   eleDps?: number;
+  chaosDps?: number;
+  /** Weapons: attacks per second and critical hit chance (%), as shown on the item. */
+  aps?: number;
+  critChance?: number;
   /** True when the item has local defence/weapon properties (prefer "(Local)" stats). */
   hasLocalProperties: boolean;
   /** True when the text came from advanced copy (tiers available). */
@@ -246,6 +250,7 @@ export function parseItemText(raw: string, game: Game): ParsedItem | null {
   let aps: number | undefined;
   let physAvg = 0;
   let eleAvg = 0;
+  let chaosAvg = 0;
   sections.forEach((section, idx) => {
     if (idx === 0) return;
     const isRequirements =
@@ -294,14 +299,18 @@ export function parseItemText(raw: string, game: Game): ParsedItem | null {
         else if ((m = line.match(/^(?:Chance to Block|Block chance): (\d+)%/))) item.blockChance = Number(m[1]);
         else if ((m = line.match(/^Physical Damage: (.+)$/))) physAvg = averageDamage(m[1]);
         else if ((m = line.match(/^(?:Elemental|Fire|Cold|Lightning) Damage: (.+)$/))) eleAvg += averageDamage(m[1]);
+        else if ((m = line.match(/^Chaos Damage: (.+)$/))) chaosAvg += averageDamage(m[1]);
         else if ((m = line.match(/^Attacks per Second: (\d+(?:\.\d+)?)/))) aps = Number(m[1]);
+        else if ((m = line.match(/^Critical (?:Hit|Strike) Chance: (\d+(?:\.\d+)?)%/))) item.critChance = Number(m[1]);
       }
     }
   });
 
   if (aps !== undefined) {
+    item.aps = aps;
     if (physAvg > 0) item.physDps = round1(physAvg * aps);
     if (eleAvg > 0) item.eleDps = round1(eleAvg * aps);
+    if (chaosAvg > 0) item.chaosDps = round1(chaosAvg * aps);
   }
 
   if (itemLevelSection !== -1) {

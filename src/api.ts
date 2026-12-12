@@ -54,6 +54,11 @@ const limiter = new RateLimiter({
 
 export class ApiError extends Error {}
 
+/** How long a new search would have to wait for GGG's rate limit, in ms (0 = go now). */
+export function searchWaitMs(mode: "items" | "exchange"): number {
+  return limiter.waitTime(mode === "exchange" ? "exchange" : "search");
+}
+
 async function request<T>(kind: Kind, method: "GET" | "POST", url: string, body?: unknown): Promise<T> {
   await limiter.acquire(kind);
   const resp = await invoke<HttpResponse>("poe_request", {

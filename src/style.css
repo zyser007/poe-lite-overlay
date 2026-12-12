@@ -569,6 +569,15 @@ button.search:disabled {
   cursor: default;
 }
 
+/* Rate-limit countdown: readable, in the error colour, fixed width so it doesn't jiggle. */
+button.search.waiting {
+  opacity: 0.85;
+  color: var(--error);
+  border-color: var(--error);
+  font-variant-numeric: tabular-nums;
+  min-width: 76px;
+}
+
 /* ---------- estimated value ---------- */
 .estimate {
   background: var(--box);
@@ -1286,4 +1295,52 @@ select.rarity-select:focus {
 .pick-base {
   font-size: 11.5px;
   color: var(--muted);
+}
+
+/* Weapon DPS calculator (now vs 20% quality), inside the item frame. */
+.dps-calc {
+  display: inline-block;
+  margin: 2px 0 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--box-border);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  font-family: "Segoe UI", sans-serif;
+  font-size: 12px;
+}
+.dps-calc table {
+  border-collapse: collapse;
+  margin: 0 auto;
+}
+.dps-calc th {
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0 8px 2px;
+  text-align: right;
+}
+.dps-calc td {
+  padding: 1px 8px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--blue);
+}
+.dps-calc td:first-child {
+  text-align: left;
+  color: var(--muted);
+}
+.dps-calc td.up {
+  color: var(--up);
+}
+.dps-calc tr.total td {
+  border-top: 1px solid var(--box-border);
+  font-weight: 700;
+  color: var(--text);
+}
+.dps-calc tr.total td.up {
+  color: var(--up);
+}
+.dps-meta {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
 }

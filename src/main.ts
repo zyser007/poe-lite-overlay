@@ -9,12 +9,14 @@ import {
   logPriceCheck,
   searchExchange,
   searchListings,
+  searchWaitMs,
   type GameData,
   type SearchResult,
   type UniqueInfo,
 } from "./api";
 import type { NinjaPrice } from "./ninja";
 import { previewOf, type ListingItem } from "./preview";
+import { MAX_QUALITY, weaponDps } from "./dps";
 import { parseItemText, type Game, type ParsedItem } from "./parser";
 import { comboFromEvent, DEFAULT_HOTKEY, heldModifiers, hotkeyProblem } from "./hotkey";
 import { detectLang, getLang, setLang, t, type Lang } from "./i18n";
@@ -60,6 +62,8 @@ interface Session {
   /** Mod lines we could not turn into a trade filter. */
   unmatched: string[];
   showHidden: boolean;
+  /** Weapons: the DPS calculator under the properties is open. */
+  showDps?: boolean;
   rates?: Rates;
   icons: Map<string, string>;
   ninja?: NinjaPrice | null;
@@ -911,6 +915,23 @@ function evaluateFrame(s: Session): HTMLElement {
   }
 
   for (const p of state.props) lines.append(propLine(item, p));
+  // Weapons: DPS now vs at 20% quality, worked out locally (no trade request).
+  const dps = weaponDps(item);
+  if (dps) {
+    const toggle = h(
+      "span",
+      {
+        class: "hidden-toggle",
+        onclick: () => {
+          s.showDps = !s.showDps;
+          render();
+        },
+      },
+      s.showDps ? t("hideDps") : t("showDps"),
+    );
+    lines.append(line(toggle));
+    if (s.showDps) lines.append(line(dpsTable(dps)));
+  }
   // Maps: leave out ones with an influence this map lacks ("No Shaper / Elder" on an Originator map).
   if (state.noOtherInfluence !== undefined) {
     const others = otherMapInfluences(state.mods).map((i) => i.name);
@@ -971,6 +992,32 @@ function evaluateFrame(s: Session): HTMLElement {
   return frame;
 }
 
+function dpsTable(d: NonNullable<ReturnType<typeof weaponDps>>): HTMLElement {
+  const n = (v: number) => v.toFixed(1);
+  const q20 = d.q20;
+  const head = h("tr", {}, h("th", {}, ""), h("th", {}, t("dpsNow", { q: d.quality })), q20 ? h("th", {}, `Q${MAX_QUALITY}`) : null);
+  const row = (label: string, now: number, at20?: number, cls = "") =>
+    h(
+      "tr",
+      { class: cls },
+      h("td", {}, label),
+      h("td", {}, n(now)),
+      q20 ? h("td", { class: at20 !== undefined && at20 > now ? "up" : "" }, n(at20 ?? now)) : null,
+    );
+  const rows = [head];
+  if (d.phys) rows.push(row("Physical", d.phys, q20?.phys));
+  if (d.ele) rows.push(row("Elemental", d.ele));
+  if (d.chaos) rows.push(row("Chaos", d.chaos));
+  rows.push(row("Total", d.total, q20?.total, "total"));
+  const meta = [`${d.aps.toFixed(2)} APS`, d.critChance !== undefined ? `Crit ${d.critChance.toFixed(2)}%` : null].filter(Boolean).join(" · ");
+  return h(
+    "div",
+    { class: "dps-calc" },
+    h("table", {}, ...rows),
+    h("div", { class: "dps-meta" }, meta, q20 || d.quality >= MAX_QUALITY || !d.phys ? null : h("span", { class: "muted" }, ` · ${t("dpsNoQuality")}`)),
+  );
+}
+
 function separatorLine(item: ParsedItem): HTMLElement {
   const row = h("div", { class: "fline" });
   row.append(h("div", { class: "fcell sepcell" }, separator(item)), h("div", { class: "fvalues" }));
@@ -1004,12 +1051,31 @@ function modeBar(s: Session): HTMLElement {
   );
 }
 
+let searchWaitTimer: number | undefined;
+
+/**
+ * Search button state. While GGG's rate limit is in force it counts down ("Wait 23s") and
+ * can't be pressed, so mashing it doesn't stretch the lockout; it re-enables at zero.
+ */
 function renderSearchButton() {
+  window.clearTimeout(searchWaitTimer);
+  searchWaitTimer = undefined;
   const btn = document.getElementById("search-btn") as HTMLButtonElement | null;
   if (!btn || !session) return;
-  btn.disabled = session.searching;
-  btn.classList.toggle("dirty", session.dirty);
-  btn.textContent = session.searching ? t("searching") : session.dirty ? t("searchAgain") : t("search");
+  const wait = session.searching ? 0 : searchWaitMs(session.mode);
+  const waiting = wait >= 1000;
+  btn.disabled = session.searching || waiting;
+  btn.classList.toggle("dirty", session.dirty && !waiting);
+  btn.classList.toggle("waiting", waiting);
+  btn.textContent = session.searching
+    ? t("searching")
+    : waiting
+      ? t("searchWait", { s: Math.ceil(wait / 1000) })
+      : session.dirty
+        ? t("searchAgain")
+        : t("search");
+  // Tick on the next whole second of the countdown.
+  if (waiting) searchWaitTimer = window.setTimeout(renderSearchButton, wait % 1000 || 1000);
 }
 
 // ---------- exchange frame ----------
