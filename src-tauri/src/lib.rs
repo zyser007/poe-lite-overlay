@@ -45,6 +45,8 @@ struct AppState {
     dragging: Mutex<bool>,
     /// The price-check hotkey, as an accelerator string ("Ctrl+D").
     hotkey: Mutex<String>,
+    /// The DPS hotkey (weapon DPS only, no trade requests); None = off.
+    dps_hotkey: Mutex<Option<String>>,
     /// "th" / "en"; None until the user (or the page's auto-detect) picks one.
     language: Mutex<Option<String>>,
     /// A newer version found by the updater, shown in the tray menu.
@@ -74,6 +76,9 @@ fn set_language(state: &AppState, lang: Option<String>) {
 struct Settings {
     #[serde(default)]
     hotkey: Option<String>,
+    /// Second hotkey that only shows a weapon's DPS. Off unless the user sets one.
+    #[serde(default)]
+    dps_hotkey: Option<String>,
     #[serde(default)]
     language: Option<String>,
     /// Keep a local log of price checks (for reporting a wrong price). Off unless turned on.
@@ -96,6 +101,7 @@ fn save_settings(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
     let settings = Settings {
         hotkey: Some(state.hotkey.lock().unwrap().clone()),
+        dps_hotkey: state.dps_hotkey.lock().unwrap().clone(),
         language: state.language.lock().unwrap().clone(),
         price_log: stash::price_log_enabled(),
     };
@@ -186,17 +192,36 @@ pub(crate) fn refresh_tray(app: &AppHandle) {
     if let Ok(menu) = build_tray_menu(app) {
         let _ = tray.set_menu(Some(menu));
     }
-    let hotkey = app.state::<AppState>().hotkey.lock().unwrap().clone();
-    let _ = tray.set_tooltip(Some(format!("PoE Lite Overlay ({hotkey})")));
+    let _ = tray.set_tooltip(Some(tray_tooltip(app)));
 }
 
-/// Registers the current hotkey again if a key capture left it off.
+fn tray_tooltip(app: &AppHandle) -> String {
+    let state = app.state::<AppState>();
+    let hotkey = state.hotkey.lock().unwrap().clone();
+    let dps = state.dps_hotkey.lock().unwrap().clone();
+    match dps {
+        Some(dps) => format!("PoE Lite Overlay ({hotkey} · DPS {dps})"),
+        None => format!("PoE Lite Overlay ({hotkey})"),
+    }
+}
+
+/// True when `sc` is the DPS hotkey (otherwise it's the price check).
+fn is_dps_shortcut(app: &AppHandle, sc: &Shortcut) -> bool {
+    let dps = app.state::<AppState>().dps_hotkey.lock().unwrap().clone();
+    dps.and_then(|d| parse_hotkey(&d).ok()).is_some_and(|d| d.id() == sc.id())
+}
+
+/// Registers the current hotkeys again if a key capture left them off.
 fn resume_hotkey(app: &AppHandle) {
-    let current = app.state::<AppState>().hotkey.lock().unwrap().clone();
-    if let Ok(sc) = parse_hotkey(&current) {
-        let gs = app.global_shortcut();
-        if !gs.is_registered(sc) {
-            let _ = gs.register(sc);
+    let state = app.state::<AppState>();
+    let current = state.hotkey.lock().unwrap().clone();
+    let dps = state.dps_hotkey.lock().unwrap().clone();
+    let gs = app.global_shortcut();
+    for key in std::iter::once(current).chain(dps) {
+        if let Ok(sc) = parse_hotkey(&key) {
+            if !gs.is_registered(sc) {
+                let _ = gs.register(sc);
+            }
         }
     }
 }
@@ -204,6 +229,7 @@ fn resume_hotkey(app: &AppHandle) {
 #[derive(Serialize)]
 struct SettingsView {
     hotkey: String,
+    dps_hotkey: Option<String>,
     language: Option<String>,
     version: String,
     price_log: bool,
@@ -213,6 +239,7 @@ struct SettingsView {
 fn app_settings_get(app: AppHandle, state: State<'_, AppState>) -> SettingsView {
     SettingsView {
         hotkey: state.hotkey.lock().unwrap().clone(),
+        dps_hotkey: state.dps_hotkey.lock().unwrap().clone(),
         language: state.language.lock().unwrap().clone(),
         version: app.package_info().version.to_string(),
         price_log: stash::price_log_enabled(),
@@ -251,24 +278,49 @@ fn hotkey_capture(app: AppHandle, active: bool) {
     }
 }
 
-/// Switches the price-check hotkey. On failure (e.g. another program owns the combo)
-/// the old one stays active.
+/// Switches the price-check hotkey, or with `target: "dps"` the DPS hotkey (an empty
+/// `hotkey` turns that one off). On failure (e.g. another program owns the combo) the
+/// old keys stay active.
 #[tauri::command]
-fn hotkey_set(app: AppHandle, state: State<'_, AppState>, hotkey: String) -> Result<String, String> {
-    let new = parse_hotkey(&hotkey)?;
-    let old = state.hotkey.lock().unwrap().clone();
+fn hotkey_set(app: AppHandle, state: State<'_, AppState>, hotkey: String, target: Option<String>) -> Result<String, String> {
+    let dps = target.as_deref() == Some("dps");
     let gs = app.global_shortcut();
+    if dps && hotkey.is_empty() {
+        if let Some(old) = state.dps_hotkey.lock().unwrap().take() {
+            if let Ok(sc) = parse_hotkey(&old) {
+                let _ = gs.unregister(sc);
+            }
+        }
+        save_settings(&app)?;
+        refresh_tray(&app);
+        return Ok(String::new());
+    }
+    let new = parse_hotkey(&hotkey)?;
+    let other = if dps {
+        Some(state.hotkey.lock().unwrap().clone())
+    } else {
+        state.dps_hotkey.lock().unwrap().clone()
+    };
+    if other.as_deref().and_then(|o| parse_hotkey(o).ok()).is_some_and(|o| o.id() == new.id()) {
+        return Err(tr(
+            &format!("{hotkey} ใช้กับอีกปุ่มลัดอยู่แล้ว"),
+            &format!("{hotkey} is already the other hotkey"),
+        ));
+    }
     let _ = gs.unregister_all();
     if let Err(e) = gs.register(new) {
-        if let Ok(sc) = parse_hotkey(&old) {
-            let _ = gs.register(sc);
-        }
+        resume_hotkey(&app);
         return Err(format!(
             "{}: {e}",
             tr(&format!("ใช้ {hotkey} ไม่ได้ (โปรแกรมอื่นอาจใช้อยู่)"), &format!("Can't use {hotkey} (another program may be using it)"))
         ));
     }
-    *state.hotkey.lock().unwrap() = hotkey.clone();
+    if dps {
+        *state.dps_hotkey.lock().unwrap() = Some(hotkey.clone());
+    } else {
+        *state.hotkey.lock().unwrap() = hotkey.clone();
+    }
+    resume_hotkey(&app);
     save_settings(&app)?;
     refresh_tray(&app);
     Ok(hotkey)
@@ -343,6 +395,8 @@ pub(crate) struct Http(pub(crate) reqwest::Client);
 struct PriceCheckPayload {
     text: String,
     game: &'static str,
+    /// Opened with the DPS hotkey: show the weapon's DPS only, no price search.
+    dps: bool,
 }
 
 #[derive(Serialize)]
@@ -535,7 +589,7 @@ fn show_overlay_near_cursor(app: &AppHandle) {
     let _ = w.set_focus();
 }
 
-fn trigger_price_check(app: &AppHandle) {
+fn trigger_price_check(app: &AppHandle, dps: bool) {
     let state = app.state::<AppState>();
     {
         let mut last = state.last_trigger.lock().unwrap();
@@ -564,7 +618,7 @@ fn trigger_price_check(app: &AppHandle) {
         }
         *state.game_hwnd.lock().unwrap() = Some(fg.hwnd);
         show_overlay_near_cursor(app);
-        let _ = app.emit_to(OVERLAY, "price-check", PriceCheckPayload { text, game });
+        let _ = app.emit_to(OVERLAY, "price-check", PriceCheckPayload { text, game, dps });
     }
 }
 
@@ -596,12 +650,13 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                // Only the price-check hotkey is ever registered.
-                .with_handler(move |app, _shortcut, event| {
+                // Only our two hotkeys are ever registered: price check and (optional) DPS.
+                .with_handler(move |app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
                         let app = app.clone();
+                        let dps = is_dps_shortcut(&app, shortcut);
                         // Off the event loop: copying waits on the clipboard.
-                        std::thread::spawn(move || trigger_price_check(&app));
+                        std::thread::spawn(move || trigger_price_check(&app, dps));
                     }
                 })
                 .build(),
@@ -614,6 +669,7 @@ pub fn run() {
             set_language(&app.state::<AppState>(), saved.language.clone());
             // Off by default: also clears logs that versions up to 0.2.4 always wrote.
             stash::set_price_log(app.handle(), saved.price_log);
+            let saved_dps = saved.dps_hotkey.clone();
             // Saved hotkey, falling back to Ctrl+D if it's missing, invalid or taken.
             let saved = saved.hotkey.filter(|s| parse_hotkey(s).is_ok());
             let mut hotkey = saved.unwrap_or_else(|| DEFAULT_HOTKEY.to_string());
@@ -623,12 +679,17 @@ pub fn run() {
                 app.global_shortcut().register(parse_hotkey(&hotkey)?)?;
             }
             *app.state::<AppState>().hotkey.lock().unwrap() = hotkey.clone();
+            // The DPS hotkey is optional: dropped if invalid, taken, or the same as the price key.
+            let dps = saved_dps
+                .filter(|d| parse_hotkey(d).is_ok_and(|sc| sc.id() != parse_hotkey(&hotkey).map(|p| p.id()).unwrap_or(0)))
+                .filter(|d| app.global_shortcut().register(parse_hotkey(d).unwrap()).is_ok());
+            *app.state::<AppState>().dps_hotkey.lock().unwrap() = dps;
             *app.state::<AppState>().pinned.lock().unwrap() = load_pinned(app.handle());
 
             let menu = build_tray_menu(app.handle())?;
             TrayIconBuilder::with_id(TRAY_ID)
                 .icon(app.default_window_icon().cloned().expect("missing app icon"))
-                .tooltip(format!("PoE Lite Overlay ({hotkey})"))
+                .tooltip(tray_tooltip(app.handle()))
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "settings" => open_settings(app),

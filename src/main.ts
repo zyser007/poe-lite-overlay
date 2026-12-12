@@ -129,10 +129,40 @@ function pickStatus(): Status {
 }
 
 // ---------- flow ----------
+/** Opened with the DPS hotkey: the weapon's DPS only. Parsing only, no requests at all. */
+let dpsItem: ParsedItem | null = null;
+
+function onDpsCheck(text: string, game: Game) {
+  const item = parseItemText(text, game);
+  settings = null;
+  session = null;
+  searchSeq++; // drop whatever a price check was still waiting for
+  dpsItem = item ?? null;
+  if (!item) {
+    panel.hidden = false;
+    renderMessage(t("readFail", { key: dpsHotkey ?? hotkey }), true);
+    return;
+  }
+  renderDps(item);
+}
+
+function renderDps(item: ParsedItem) {
+  const d = weaponDps(item);
+  const lines = h("div", { class: "flines" });
+  lines.append(d ? dpsTable(d) : h("div", { class: "status" }, t("notWeapon")));
+  panel.replaceChildren(
+    titleBar(null),
+    h("div", { class: "body" }, h("section", { class: `frame dps-only ${rarityKey(item.rarity)}` }, headerFor(item), lines)),
+  );
+  panel.hidden = false;
+  fitWindow();
+}
+
 async function onPriceCheck(text: string, game: Game) {
   const item = parseItemText(text, game);
   panel.hidden = false;
   settings = null;
+  dpsItem = null;
   searchSeq++;
   if (!item) {
     renderMessage(t("readFail", { key: hotkey }), true);
@@ -423,10 +453,15 @@ interface SettingsView {
   /** Modifiers held so far while recording ("Ctrl+Alt"). */
   preview: string;
   message?: { text: string; error: boolean };
+  /** Which hotkey is being recorded / the message belongs to. */
+  target: HotkeyTarget;
   /** "Check for updates" state: a newer version, progress, last result. */
   update?: { available?: string; busy?: boolean; message?: string; error?: boolean };
 }
+type HotkeyTarget = "price" | "dps";
 let hotkey = DEFAULT_HOTKEY;
+/** Optional second hotkey that only shows weapon DPS; null = off. */
+let dpsHotkey: string | null = null;
 let appVersion = "";
 /** Local price-check log (settings, off by default). */
 let priceLog = false;
@@ -435,6 +470,7 @@ let settings: SettingsView | null = null;
 /** What the backend keeps in settings.json (language null = not chosen yet). */
 interface AppSettings {
   hotkey: string;
+  dps_hotkey?: string | null;
   language: Lang | null;
   version: string;
   price_log?: boolean;
@@ -449,6 +485,7 @@ async function setPriceLog(on: boolean) {
 /** Re-draws whatever is on screen in the current language. */
 function rerender() {
   if (settings) renderSettings();
+  else if (dpsItem) renderDps(dpsItem);
   else if (session?.picking) renderPicker();
   else if (session) render();
 }
@@ -494,7 +531,7 @@ function tauriCall<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
 }
 
 function openSettings() {
-  settings = { capturing: false, preview: "" };
+  settings = { capturing: false, preview: "", target: "price" };
   renderSettings();
 }
 
@@ -505,9 +542,11 @@ function setCapturing(on: boolean) {
   void tauriCall("hotkey_capture", { active: on }).catch(() => undefined);
 }
 
-async function applyHotkey(combo: string) {
+/** Sets the price-check or DPS hotkey; an empty combo turns the DPS one off. */
+async function applyHotkey(combo: string, target: HotkeyTarget = settings?.target ?? "price") {
   if (!settings) return;
-  const problem = hotkeyProblem(combo);
+  settings.target = target;
+  const problem = combo ? hotkeyProblem(combo) : null;
   if (problem) {
     settings.message = { text: `${combo}: ${problem}`, error: true };
     renderSettings();
@@ -516,8 +555,14 @@ async function applyHotkey(combo: string) {
   settings.capturing = false;
   settings.preview = "";
   try {
-    hotkey = await tauriCall<string>("hotkey_set", { hotkey: combo });
-    settings.message = { text: t("hotkeySaved", { key: hotkey }), error: false };
+    const key = await tauriCall<string>("hotkey_set", { hotkey: combo, target });
+    if (target === "dps") {
+      dpsHotkey = key || null;
+      settings.message = { text: dpsHotkey ? t("dpsHotkeySaved", { key: dpsHotkey }) : t("dpsHotkeyOff"), error: false };
+    } else {
+      hotkey = key;
+      settings.message = { text: t("hotkeySaved", { key: hotkey }), error: false };
+    }
   } catch (err) {
     void tauriCall("hotkey_capture", { active: false }).catch(() => undefined);
     settings.message = { text: String(err), error: true };
@@ -553,35 +598,50 @@ function renderSettings() {
   const st = settings;
   if (!st) return;
 
-  // --- hotkey ---
-  const keyBox = h(
-    "kbd",
-    { class: `hotkey${st.capturing ? " capturing" : ""}` },
-    st.capturing ? (st.preview ? `${st.preview}+…` : t("pressKey")) : hotkey,
-  );
-  const change = h(
-    "button",
-    {
-      class: `btn${st.capturing ? "" : " primary"}`,
-      onclick: () => {
-        setCapturing(!st.capturing);
-        st.message = undefined;
-        renderSettings();
+  // --- hotkeys: price check, and the optional DPS-only one ---
+  const keyRow = (target: HotkeyTarget) => {
+    const current = target === "dps" ? dpsHotkey : hotkey;
+    const recording = st.capturing && st.target === target;
+    const keyBox = h(
+      "kbd",
+      { class: `hotkey${recording ? " capturing" : ""}${current || recording ? "" : " off"}` },
+      recording ? (st.preview ? `${st.preview}+…` : t("pressKey")) : current ?? t("hotkeyOff"),
+    );
+    const change = h(
+      "button",
+      {
+        class: `btn${recording ? "" : " primary"}`,
+        disabled: st.capturing && !recording,
+        onclick: () => {
+          st.target = target;
+          setCapturing(!recording);
+          st.message = undefined;
+          renderSettings();
+        },
       },
-    },
-    st.capturing ? t("cancel") : t("change"),
-  );
-  const reset =
-    hotkey !== DEFAULT_HOTKEY && !st.capturing
-      ? h("button", { class: "link-btn", onclick: () => void applyHotkey(DEFAULT_HOTKEY) }, t("defaultKey", { key: DEFAULT_HOTKEY }))
-      : null;
-  const hotkeyNote = h(
-    "span",
-    {},
-    st.message ? h("span", { class: `set-msg${st.message.error ? " error" : ""}` }, st.message.text) : st.capturing ? t("captureHint") : t("idleHint"),
-    reset ? " " : null,
-    reset,
-  );
+      recording ? t("cancel") : current ? t("change") : t("setKey"),
+    );
+    const extra =
+      recording ? null
+      : target === "price" && hotkey !== DEFAULT_HOTKEY
+        ? h("button", { class: "link-btn", onclick: () => void applyHotkey(DEFAULT_HOTKEY, "price") }, t("defaultKey", { key: DEFAULT_HOTKEY }))
+      : target === "dps" && dpsHotkey
+        ? h("button", { class: "link-btn", onclick: () => void applyHotkey("", "dps") }, t("turnOff"))
+        : null;
+    const mine = st.target === target;
+    const note = h(
+      "span",
+      {},
+      mine && st.message
+        ? h("span", { class: `set-msg${st.message.error ? " error" : ""}` }, st.message.text)
+        : recording ? t("captureHint")
+        : target === "dps" ? t("dpsIdleHint")
+        : t("idleHint"),
+      extra ? " " : null,
+      extra,
+    );
+    return settingRow(target === "dps" ? t("dpsKeyLabel") : t("keyLabel"), [keyBox, change], note);
+  };
 
   // --- language ---
   const seg = h("div", { class: "segmented" });
@@ -602,7 +662,7 @@ function renderSettings() {
   // --- price log ---
   const logNote = h("span", { title: "%APPDATA%\\com.poelite.overlay\\price-checks.jsonl" }, t("priceLogHint"));
 
-  const back = session
+  const back = session || dpsItem
     ? h(
         "button",
         {
@@ -610,7 +670,8 @@ function renderSettings() {
           onclick: () => {
             if (st.capturing) setCapturing(false);
             settings = null;
-            render();
+            if (dpsItem) renderDps(dpsItem);
+            else render();
           },
         },
         t("backToPrices"),
@@ -624,7 +685,7 @@ function renderSettings() {
       "section",
       { class: "settings" },
       h("div", { class: "set-head" }, h("h2", {}, t("settings")), back),
-      settingCard(t("hotkeyName"), settingRow(t("keyLabel"), [keyBox, change], hotkeyNote)),
+      settingCard(t("hotkeyName"), keyRow("price"), keyRow("dps")),
       settingCard(
         t("generalName"),
         settingRow(t("languageName"), [seg]),
@@ -1469,12 +1530,14 @@ void tauriCall<AppSettings>("app_settings_get")
   .then((s) => {
     if (!s) return;
     hotkey = s.hotkey || hotkey;
+    dpsHotkey = s.dps_hotkey || null;
     appVersion = s.version;
     priceLog = s.price_log === true;
     setLang(s.language ?? detectLang());
   })
   .catch(() => undefined);
 
-void listen<{ text: string; game: Game }>("price-check", (e) => {
-  void onPriceCheck(e.payload.text, e.payload.game);
+void listen<{ text: string; game: Game; dps?: boolean }>("price-check", (e) => {
+  if (e.payload.dps) onDpsCheck(e.payload.text, e.payload.game);
+  else void onPriceCheck(e.payload.text, e.payload.game);
 });

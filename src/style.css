@@ -1344,3 +1344,21 @@ select.rarity-select:focus {
   color: var(--muted);
   font-size: 11px;
 }
+
+kbd.hotkey.off {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* DPS-hotkey view: just the weapon header and its DPS table. */
+.frame.dps-only .flines {
+  padding: 6px 0 8px;
+  text-align: center;
+}
+/* No min/max column here: keep the whole frame inside the window box. */
+.frame.dps-only {
+  margin-right: calc(var(--vals) + 8px);
+}
+.frame.dps-only .frame-header {
+  margin-right: 0;
+}

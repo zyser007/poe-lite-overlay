@@ -1,5 +1,6 @@
 // Dev-only preview of the price-check overlay in a normal browser, with canned API data.
 // Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon (default paw).
+// ?dps=1 opens it the way the DPS hotkey does (weapon DPS only, no requests).
 // ?limit=1 answers searches with a 30 s rate limit (429) to show the Search countdown.
 // Stats/filters are the real PoE1 trade data (dev/data, not committed), so matching is real.
 import { emit } from "@tauri-apps/api/event";
@@ -182,7 +183,7 @@ mockIPC(
       console.log("RESIZE", h);
       return null;
     }
-    if (cmd === "app_settings_get") return { hotkey: "Ctrl+D", language: new URLSearchParams(location.search).get("lang"), version: "0.2.0", price_log: false };
+    if (cmd === "app_settings_get") return { hotkey: "Ctrl+D", language: new URLSearchParams(location.search).get("lang"), version: "0.2.0", price_log: false, dps_hotkey: new URLSearchParams(location.search).get("dpskey") };
     if (cmd === "price_log_set") {
       console.log("PRICE_LOG", args.enabled);
       return null;
@@ -258,4 +259,4 @@ document.documentElement.style.background = "#3a4a3a"; // stand-in for the game 
 await import("../src/main");
 const panel = document.getElementById("panel")!;
 panel.style.width = "560px";
-await emit("price-check", { text: samples[which] ?? samples.paw, game: "poe1" });
+await emit("price-check", { text: samples[which] ?? samples.paw, game: "poe1", dps: !!new URLSearchParams(location.search).get("dps") });
