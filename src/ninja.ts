@@ -32,7 +32,8 @@ function exchangeTypeOrder(game: Game, item: ParsedItem): string[] {
   if (/Fossil/.test(item.typeLine)) first.push("Fossil");
   if (/Resonator/.test(item.typeLine)) first.push("Resonator");
   if (/ Oil$/.test(item.typeLine)) first.push("Oil");
-  if (/Rune|Soul Core|Talisman/.test(cls)) first.push("Runes", "SoulCores");
+  if (/^Soul Core/.test(item.typeLine)) first.push("SoulCores");
+  if (/Rune|Soul Core|Talisman|Augment|Socketable/.test(cls)) first.push("Runes", "SoulCores");
   return [...new Set([...first.filter((t) => all.includes(t)), ...all])];
 }
 

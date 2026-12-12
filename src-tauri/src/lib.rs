@@ -523,16 +523,24 @@ fn copy_item_text() -> Option<String> {
     let mut cb = arboard::Clipboard::new().ok()?;
     let previous = cb.get_text().ok();
     let _ = cb.clear();
-    win::send_advanced_copy();
-    let mut text = None;
-    for _ in 0..25 {
-        std::thread::sleep(Duration::from_millis(16));
-        if let Ok(t) = cb.get_text() {
-            if !t.is_empty() {
-                text = Some(t);
-                break;
+    let wait = |cb: &mut arboard::Clipboard| {
+        for _ in 0..25 {
+            std::thread::sleep(Duration::from_millis(16));
+            if let Ok(t) = cb.get_text() {
+                if !t.is_empty() {
+                    return Some(t);
+                }
             }
         }
+        None
+    };
+    win::send_advanced_copy();
+    let mut text = wait(&mut cb);
+    if text.is_none() {
+        // Some items ignore Ctrl+Alt+C (PoE2 socketables: Alt is "Inspect"); plain copy
+        // still works there, just without mod tiers.
+        win::send_plain_copy();
+        text = wait(&mut cb);
     }
     // Put back whatever the user had on the clipboard.
     if let Some(prev) = previous {

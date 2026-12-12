@@ -94,3 +94,29 @@ pub fn send_advanced_copy() {
         SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
     }
 }
+
+/// Sends a plain Ctrl+C, the fallback when advanced copy put nothing on the clipboard.
+/// PoE2 binds Alt to "Inspect" on socketables (soul cores, runes, talismans), which can
+/// swallow Ctrl+Alt+C there. A held Alt or Shift is lifted first, since Ctrl+C has to
+/// arrive without them.
+pub fn send_plain_copy() {
+    let (ctrl, alt, shift) = (held(VK_CONTROL), held(VK_MENU), held(VK_SHIFT));
+    let mut inputs = Vec::with_capacity(6);
+    if shift {
+        inputs.push(key(VK_SHIFT, true));
+    }
+    if alt {
+        inputs.push(key(VK_MENU, true));
+    }
+    if !ctrl {
+        inputs.push(key(VK_CONTROL, false));
+    }
+    inputs.push(key(VK_C, false));
+    inputs.push(key(VK_C, true));
+    if !ctrl {
+        inputs.push(key(VK_CONTROL, true));
+    }
+    unsafe {
+        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+    }
+}
