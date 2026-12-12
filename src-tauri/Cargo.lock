@@ -2857,7 +2857,7 @@ dependencies = [
 
 [[package]]
 name = "poe-lite-overlay"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "arboard",
  "keyring",
