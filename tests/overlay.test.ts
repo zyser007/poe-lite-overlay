@@ -27,7 +27,9 @@ import {
   buildQuery,
   createSearchState,
   ENDPOINTS,
+  exchangePayOptions,
   exchangeToRows,
+  PRICE_OPTIONS,
   formatValue,
   listingsToRows,
   medianBase,
@@ -430,6 +432,16 @@ describe("default search state", () => {
     expect(rarityOf("Tablet", "Rare", "Doom Sign\nBreach Tablet")).toBe("rare");
     expect(rarityOf("Tablet", "Unique", "Wraeclast Besieged\nBreach Tablet")).toBe("unique");
     expect(rarityOf("Rings", "Normal", "Amethyst Ring")).toBe("nonunique");
+  });
+
+  it("PoE2 can search by chaos and Orb of Chance prices", () => {
+    expect(PRICE_OPTIONS.poe2.map((o) => o.id)).toEqual(expect.arrayContaining(["chaos", "chance"]));
+    expect(PRICE_OPTIONS.poe1.map((o) => o.id)).not.toContain("chance");
+    expect(exchangePayOptions("poe2", "vaal")).toEqual(["exalted", "divine", "chaos", "chance"]);
+    expect(exchangePayOptions("poe2", "chaos")).toEqual(["exalted", "divine", "chance"]);
+    expect(exchangePayOptions("poe1", "vaal")).toEqual(["chaos", "divine"]);
+    // The default search still pays with the main pair only.
+    expect(buildExchangeQuery("poe2", "vaal").query.have).toEqual(["exalted", "divine"]);
   });
 
   it("a tablet's remaining uses are ticked", () => {

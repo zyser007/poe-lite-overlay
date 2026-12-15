@@ -116,6 +116,9 @@ export const PRICE_OPTIONS: Record<Game, { id: string | null; label: TKey }[]> =
     { id: null, label: "price.any" },
     { id: "exalted", label: "price.exalted" },
     { id: "divine", label: "price.divine" },
+    { id: "chaos", label: "price.chaos" },
+    // Not in the trade site's own list, but its search accepts the id (checked live, Dec 2026).
+    { id: "chance", label: "price.chance" },
   ],
 };
 
@@ -588,6 +591,12 @@ export function exchangeHave(game: Game, wantId: string): string[] {
   const pool = game === "poe1" ? ["chaos", "divine"] : ["exalted", "divine"];
   const have = pool.filter((c) => c !== wantId);
   return have.length > 0 ? have : pool;
+}
+
+/** "Pay with" choices: the default pair, plus other currencies people trade in (PoE2). */
+export function exchangePayOptions(game: Game, wantId: string): string[] {
+  const extra = game === "poe2" ? ["chaos", "chance"].filter((c) => c !== wantId) : [];
+  return [...new Set([...exchangeHave(game, wantId), ...extra])];
 }
 
 export function buildExchangeQuery(game: Game, wantId: string, have: string | null = null): ExchangeQuery {

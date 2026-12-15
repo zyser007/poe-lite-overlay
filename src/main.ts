@@ -27,7 +27,7 @@ import {
   buildQuery,
   createSearchState,
   estimate,
-  exchangeHave,
+  exchangePayOptions,
   formatValue,
   INDEXED_OPTIONS,
   PRICE_OPTIONS,
@@ -1304,7 +1304,7 @@ function filtersRow(s: Session): HTMLElement {
       },
     });
     have.append(h("option", { value: "", selected: s.have === null }, t("payEither")));
-    for (const c of exchangeHave(s.game, s.wantId!)) have.append(h("option", { value: c, selected: s.have === c }, t("payWith", { c })));
+    for (const c of exchangePayOptions(s.game, s.wantId!)) have.append(h("option", { value: c, selected: s.have === c }, t("payWith", { c })));
     row.append(have);
     return row;
   }

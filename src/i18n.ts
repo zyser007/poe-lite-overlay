@@ -134,6 +134,7 @@ const DICT = {
   "price.chaos_divine": { th: "Chaos Orb Equivalent", en: "Chaos Orb Equivalent" },
   "price.exalted_divine": { th: "Exalted Orb Equivalent", en: "Exalted Orb Equivalent" },
   "price.chaos": { th: "Chaos Orb เท่านั้น", en: "Chaos Orb only" },
+  "price.chance": { th: "Orb of Chance เท่านั้น", en: "Orb of Chance only" },
   "price.exalted": { th: "Exalted Orb เท่านั้น", en: "Exalted Orb only" },
   "price.divine": { th: "Divine Orb เท่านั้น", en: "Divine Orb only" },
 
