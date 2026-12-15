@@ -419,6 +419,19 @@ describe("default search state", () => {
     });
   });
 
+  it("tablets are searched by their own rarity, other gear by any non-unique", () => {
+    const rarityOf = (cls: string, rarity: string, names: string) => {
+      const item = parseItemText(`Item Class: ${cls}\nRarity: ${rarity}\n${names}\n--------\nItem Level: 79\n`, "poe2")!;
+      const q = buildQuery(createSearchState(item, item.typeLine, [], CATEGORIES), "securable");
+      return (q.query.filters as any).type_filters.filters.rarity.option;
+    };
+    expect(rarityOf("Tablet", "Normal", "Breach Tablet")).toBe("normal");
+    expect(rarityOf("Tablet", "Magic", "Collector's Breach Tablet")).toBe("magic");
+    expect(rarityOf("Tablet", "Rare", "Doom Sign\nBreach Tablet")).toBe("rare");
+    expect(rarityOf("Tablet", "Unique", "Wraeclast Besieged\nBreach Tablet")).toBe("unique");
+    expect(rarityOf("Rings", "Normal", "Amethyst Ring")).toBe("nonunique");
+  });
+
   it("Facetor's Lens is searched by its stored experience", () => {
     // Real copy: searched by name only it priced a 750M lens like an empty one (43c vs 75c).
     const text = `Item Class: Stackable Currency\r\nRarity: Currency\r\nFacetor's Lens\r\n--------\r\nStored Experience: 750,000,000\r\n--------\r\nAdds stored experience to a gem, up to its maximum level\r\n--------\r\nRight click this item then left click a gem to apply it.\r\n`;

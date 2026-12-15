@@ -1,5 +1,5 @@
 // Dev-only preview of the price-check overlay in a normal browser, with canned API data.
-// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon (default paw).
+// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet (default paw).
 // ?dps=1 opens it the way the DPS hotkey does (weapon DPS only, no requests).
 // ?limit=1 answers searches with a 30 s rate limit (429) to show the Search countdown.
 // Stats/filters are the real PoE1 trade data (dev/data, not committed), so matching is real.
@@ -118,7 +118,20 @@ Item Level: 84
 Adds 10 to 20 Cold Damage
 `;
 
+const TABLET = `Item Class: Tablet
+Rarity: Normal
+Breach Tablet
+--------
+Item Level: 79
+--------
+Adds an Otherworldy Breach to a Map
+10 uses remaining (implicit)
+--------
+Can be used in a personal Map Device to add modifiers to a Map.
+`;
+
 const samples: Record<string, string> = {
+  tablet: TABLET,
   weapon: WEAPON,
   unid: UNID_ONYX,
   blueprint: BLUEPRINT,

@@ -351,6 +351,11 @@ export function createSearchState(
   const pinCorruption = item.rarity === "Unique" || item.rarity === "Gem" || item.itemClass === "Maps";
   const corrupted: Tri = item.corrupted ? "yes" : pinCorruption ? "no" : "any";
 
+  // Tablets are sold by rarity: a normal one is bought to craft on and can cost more than a
+  // finished rare (live, Dec 2026: Breach Tablets ~48 ex normal vs ~19 ex rare).
+  const tablet = /Tablet/.test(item.itemClass ?? "");
+  const rarity = item.rarity === "Unique" ? "unique" : tablet ? item.rarity.toLowerCase() : "nonunique";
+
   const state: SearchState = {
     game: item.game,
     item,
@@ -361,7 +366,7 @@ export function createSearchState(
     useCategory: category !== undefined && gear,
     corrupted,
     foulborn: item.rarity === "Unique" ? (item.foulborn ? "yes" : "no") : "any",
-    ...(item.rarity === "Unique" ? { rarity: "unique" } : gear ? { rarity: "nonunique" } : {}),
+    ...(item.rarity === "Unique" || gear ? { rarity } : {}),
     enchanted: heist ? (heistEnchant ? "yes" : "no") : "any",
     unidentified: item.identified ? "any" : "yes",
     ...(item.itemClass === "Maps" && item.game === "poe1" ? { noOtherInfluence: true } : {}),
@@ -502,7 +507,7 @@ export function buildQuery(state: SearchState, status: Status): TradeQuery {
   } else {
     query.type = type;
   }
-  // The rarity dropdown next to the header (default: Unique / Any Non-Unique).
+  // The rarity dropdown next to the header (default: Unique / Any Non-Unique, a tablet's own rarity).
   if (state.rarity) put("type_filters", "rarity", { option: state.rarity });
   // "Blighted Map (Tier 16)" is a "Map" with the blighted flag.
   if (item.blighted) put("map_filters", item.blighted === "uber" ? "map_uberblighted" : "map_blighted", { option: "true" });
