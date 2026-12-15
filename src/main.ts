@@ -1005,6 +1005,13 @@ function evaluateFrame(s: Session): HTMLElement {
       );
     }
   }
+  // Inscribed Ultimatum: the hint (Cowardly / Deadly / Victorious), click to search any.
+  if (state.ultimatumHint !== undefined) {
+    const hint = item.ultimatumHint!;
+    lines.append(
+      triLine(state.ultimatumHint ? "yes" : "any", { any: "Trial Hint: Any", yes: hint, no: hint }, "enchanted", (v) => (state.ultimatumHint = v === "yes"), ["any", "yes"]),
+    );
+  }
   if (state.props.length > 0) lines.append(separatorLine(item));
   // Heist: clean blueprints/contracts are a different (pricier) market than enchanted ones.
   if (item.itemClass === "Blueprints" || item.itemClass === "Contracts") {

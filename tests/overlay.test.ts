@@ -432,6 +432,34 @@ describe("default search state", () => {
     expect(rarityOf("Rings", "Normal", "Amethyst Ring")).toBe("nonunique");
   });
 
+  it("a tablet's remaining uses are ticked", () => {
+    const idx = buildStatIndex({
+      result: [{ label: "Implicit", entries: [{ id: "implicit.stat_2219129443", text: "Adds an Otherworldy Breach to a Map \n# use remaining", type: "implicit" }] }],
+    });
+    for (const uses of [10, 1]) {
+      const text = `Item Class: Tablet\nRarity: Normal\nBreach Tablet\n--------\nItem Level: 79\n--------\n{ Implicit Modifier }\nAdds an Otherworldy Breach to a Map \n${uses} use${uses > 1 ? "s" : ""} remaining (implicit)\n`;
+      const item = parseItemText(text, "poe2")!;
+      const q = buildQuery(createSearchState(item, "Breach Tablet", matchMods(idx, item), CATEGORIES), "securable");
+      expect(q.query.stats).toMatchObject([{ filters: [{ id: "implicit.stat_2219129443", value: { min: uses } }] }]);
+    }
+  });
+
+  it("Inscribed Ultimatum is searched by area level and trial hint", () => {
+    const text = `Item Class: Inscribed Ultimatum\nRarity: Currency\nInscribed Ultimatum\n--------\nArea Level: 79\nNumber of Trials: 10\nCowardly\n--------\nItem Level: 79\n--------\nTake this item to The Temple of Chaos to participate in a Trial of Chaos.\n`;
+    const item = parseItemText(text, "poe2")!;
+    expect(item).toMatchObject({ areaLevel: 79, ultimatumHint: "Cowardly" });
+    const state = createSearchState(item, item.typeLine, [], CATEGORIES);
+    expect(buildQuery(state, "securable").query).toMatchObject({
+      type: "Inscribed Ultimatum",
+      filters: { misc_filters: { filters: { area_level: { min: 79 } } }, map_filters: { filters: { ultimatum_hint: { option: "Cowardly" } } } },
+    });
+    state.ultimatumHint = false;
+    expect(JSON.stringify(buildQuery(state, "securable"))).not.toContain("ultimatum_hint");
+    // A low-level key has no hint.
+    const low = parseItemText(text.replace("Cowardly\n", ""), "poe2")!;
+    expect(createSearchState(low, low.typeLine, [], CATEGORIES).ultimatumHint).toBeUndefined();
+  });
+
   it("Facetor's Lens is searched by its stored experience", () => {
     // Real copy: searched by name only it priced a 750M lens like an empty one (43c vs 75c).
     const text = `Item Class: Stackable Currency\r\nRarity: Currency\r\nFacetor's Lens\r\n--------\r\nStored Experience: 750,000,000\r\n--------\r\nAdds stored experience to a gem, up to its maximum level\r\n--------\r\nRight click this item then left click a gem to apply it.\r\n`;

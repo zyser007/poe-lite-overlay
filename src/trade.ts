@@ -160,6 +160,8 @@ export interface SearchState {
    * target and makes them cheap (4-5c) while clean ones sell for ~70c.
    */
   enchanted: Tri;
+  /** Inscribed Ultimatum: search only keys with the same trial hint. Unset for other items. */
+  ultimatumHint?: boolean;
   /** "yes" = only unidentified copies (the trade site's Identified: No). */
   unidentified: Tri;
   /**
@@ -299,6 +301,10 @@ export function createSearchState(
   // A map's influence sets its price (an Originator T16 ~20c, a plain one ~2c).
   if (item.itemClass === "Maps") for (const m of mods) if (MAP_INFLUENCE_IDS.has(m.stat.id.split("|")[0])) m.enabled = true;
 
+  // A tablet is worth what it has left: half-used ones are the cheapest listings.
+  const tablet = /Tablet/.test(item.itemClass ?? "");
+  if (tablet) for (const m of mods) if (/\buses? remaining\b/i.test(m.line)) m.enabled = true;
+
   // ----- properties, in tooltip order -----
   const props: PropFilter[] = [];
   const ilvlThreshold = item.game === "poe1" ? 80 : 82;
@@ -323,7 +329,9 @@ export function createSearchState(
     props.push(prop("quality", "Quality", item.quality, item.quality > 20));
   }
   if (item.mapTier !== undefined) props.push(prop("mapTier", "Map Tier", item.mapTier, true, item.mapTier, true));
-  if (heist && item.areaLevel !== undefined) props.push(prop("areaLevel", "Area Level", item.areaLevel, true));
+  // PoE2 trial keys (Ultimatum, Barya) sell by area level, which also sets their trial count.
+  const trialKey = item.game === "poe2" && item.rarity === "Currency";
+  if ((heist || trialKey) && item.areaLevel !== undefined) props.push(prop("areaLevel", "Area Level", item.areaLevel, true));
   // Total wings is what a blueprint is bought for; revealed wings can be raised by the buyer.
   if (item.heistWings !== undefined) props.push(prop("heistWings", "Wings Revealed", item.heistWings, false));
   if (item.heistMaxWings !== undefined) props.push(prop("heistMaxWings", "Total Wings", item.heistMaxWings, true));
@@ -353,7 +361,6 @@ export function createSearchState(
 
   // Tablets are sold by rarity: a normal one is bought to craft on and can cost more than a
   // finished rare (live, Dec 2026: Breach Tablets ~48 ex normal vs ~19 ex rare).
-  const tablet = /Tablet/.test(item.itemClass ?? "");
   const rarity = item.rarity === "Unique" ? "unique" : tablet ? item.rarity.toLowerCase() : "nonunique";
 
   const state: SearchState = {
@@ -369,6 +376,7 @@ export function createSearchState(
     ...(item.rarity === "Unique" || gear ? { rarity } : {}),
     enchanted: heist ? (heistEnchant ? "yes" : "no") : "any",
     unidentified: item.identified ? "any" : "yes",
+    ...(item.ultimatumHint ? { ultimatumHint: true } : {}),
     ...(item.itemClass === "Maps" && item.game === "poe1" ? { noOtherInfluence: true } : {}),
     mods,
     props,
@@ -481,9 +489,9 @@ const PROP_LOCATION: Record<Game, Record<PropKey, [group: string, id: string]>> 
     block: ["equipment_filters", "block"],
     // PoE1-only items; never created for PoE2.
     storedExp: ["misc_filters", "stored_experience"],
-    areaLevel: ["map_filters", "area_level"],
     heistWings: ["heist_filters", "heist_wings"],
     heistMaxWings: ["heist_filters", "heist_max_wings"],
+    areaLevel: ["misc_filters", "area_level"],
     reqLevel: ["req_filters", "lvl"],
   },
 };
@@ -550,6 +558,7 @@ export function buildQuery(state: SearchState, status: Status): TradeQuery {
   if (state.enchanted !== "any") {
     put("misc_filters", "enchanted", { option: state.enchanted === "yes" ? "true" : "false" });
   }
+  if (state.ultimatumHint && item.ultimatumHint) put("map_filters", "ultimatum_hint", { option: item.ultimatumHint });
   if (state.unidentified !== "any") {
     put("misc_filters", "identified", { option: state.unidentified === "yes" ? "false" : "true" });
   }

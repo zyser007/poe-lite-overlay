@@ -1,5 +1,5 @@
 // Dev-only preview of the price-check overlay in a normal browser, with canned API data.
-// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet (default paw).
+// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet | ultimatum (default paw).
 // ?dps=1 opens it the way the DPS hotkey does (weapon DPS only, no requests).
 // ?limit=1 answers searches with a 30 s rate limit (429) to show the Search countdown.
 // Stats/filters are the real PoE1 trade data (dev/data, not committed), so matching is real.
@@ -124,13 +124,28 @@ Breach Tablet
 --------
 Item Level: 79
 --------
+{ Implicit Modifier }
 Adds an Otherworldy Breach to a Map
 10 uses remaining (implicit)
 --------
 Can be used in a personal Map Device to add modifiers to a Map.
 `;
 
+const ULTIMATUM = `Item Class: Inscribed Ultimatum
+Rarity: Currency
+Inscribed Ultimatum
+--------
+Area Level: 79
+Number of Trials: 10
+Cowardly
+--------
+Item Level: 79
+--------
+Take this item to The Temple of Chaos to participate in a Trial of Chaos.
+`;
+
 const samples: Record<string, string> = {
+  ultimatum: ULTIMATUM,
   tablet: TABLET,
   weapon: WEAPON,
   unid: UNID_ONYX,
@@ -272,4 +287,4 @@ document.documentElement.style.background = "#3a4a3a"; // stand-in for the game 
 await import("../src/main");
 const panel = document.getElementById("panel")!;
 panel.style.width = "560px";
-await emit("price-check", { text: samples[which] ?? samples.paw, game: "poe1", dps: !!new URLSearchParams(location.search).get("dps") });
+await emit("price-check", { text: samples[which] ?? samples.paw, game: new URLSearchParams(location.search).get("game") ?? "poe1", dps: !!new URLSearchParams(location.search).get("dps") });

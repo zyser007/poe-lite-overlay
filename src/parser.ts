@@ -71,8 +71,10 @@ export interface ParsedItem {
   storedExperience?: number;
   /** Blighted / Blight-ravaged map (searched as "Map" + a blight flag). */
   blighted?: "yes" | "uber";
-  /** Heist blueprints/contracts. */
+  /** Heist blueprints/contracts, PoE2 trial keys (Inscribed Ultimatum, Djinn Barya). */
   areaLevel?: number;
+  /** PoE2 Inscribed Ultimatum: the hint line under "Number of Trials". */
+  ultimatumHint?: string;
   heistWings?: number;
   heistMaxWings?: number;
   requiredLevel?: number;
@@ -281,6 +283,8 @@ export function parseItemText(raw: string, game: Game): ParsedItem | null {
         item.stackSize = toNumber(m[1]);
       } else if ((m = line.match(/^Area Level: (\d+)/))) {
         item.areaLevel = Number(m[1]);
+      } else if (itemClass === "Inscribed Ultimatum" && /^(Victorious|Cowardly|Deadly)$/.test(line)) {
+        item.ultimatumHint = line;
       } else if ((m = line.match(/^Wings Revealed: (\d+)\/(\d+)/))) {
         item.heistWings = Number(m[1]);
         item.heistMaxWings = Number(m[2]);
