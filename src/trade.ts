@@ -242,7 +242,9 @@ function prop(key: PropKey, label: string, value: number, enabled: boolean, min 
 /**
  * Builds the default search: which mods and properties are ticked when the overlay opens.
  * Defaults follow PoE Overlay (MIT, PoE-Overlay-Community-Fork evaluate-query-item.provider):
- * - rare/magic/normal gear is searched by item category, never by its base type;
+ * - rare/magic gear is searched by item category, never by its base type;
+ * - normal gear is a crafting base: its own base type, rarity and item level (this differs
+ *   from PoE Overlay, whose category search priced a 5 ex Heavy Belt at 1 ex);
  * - uniques select every non-implicit stat with an exact match, plus corrupted/Foulborn state;
  * - rares select pseudo totals; we add tier 1-2 and fractured mods from advanced copy.
  */
@@ -308,13 +310,18 @@ export function createSearchState(
   const tablet = /Tablet/.test(item.itemClass ?? "");
   if (tablet) for (const m of mods) if (/\buses? remaining\b/i.test(m.line)) m.enabled = true;
 
+  // White equipment is a crafting base. Maps, heist items etc. have no category and stay as they were.
+  const category = categoryFor(item, knownCategories);
+  const craftingBase = item.rarity === "Normal" && category !== undefined;
+
   // ----- properties, in tooltip order -----
   const props: PropFilter[] = [];
   const ilvlThreshold = item.game === "poe1" ? 80 : 82;
   // Item level matters for crafting bases, not for finished rares.
   if (item.itemLevel !== undefined && item.mapTier === undefined && !heist && (gear || item.rarity === "Unique")) {
-    const crafting = item.rarity === "Normal" || item.rarity === "Magic";
-    props.push(prop("ilvl", "Item Level", item.itemLevel, crafting && item.itemLevel >= ilvlThreshold));
+    // Live, Dec 2026: normal Heavy Belts go for 2 ex (any), 4-5 ex (ilvl 79+), 1 div (ilvl 82).
+    const ticked = craftingBase || (item.rarity !== "Rare" && gear && item.itemLevel >= ilvlThreshold);
+    props.push(prop("ilvl", "Item Level", item.itemLevel, ticked));
   }
   if (item.requiredLevel !== undefined && item.rarity !== "Gem") {
     props.push({ key: "reqLevel", label: "Requires Level", value: item.requiredLevel, enabled: false, min: undefined, max: item.requiredLevel });
@@ -356,7 +363,6 @@ export function createSearchState(
   if (item.storedExperience !== undefined)
     props.push(prop("storedExp", "Stored Experience", item.storedExperience, true));
 
-  const category = categoryFor(item, knownCategories);
   // Corrupted maps can't be rolled or upgraded any more and sell cheaper (live, Covens: an
   // Originator T16 from 19c corrupted vs 25c not), so an uncorrupted map compares with its kind.
   const pinCorruption = item.rarity === "Unique" || item.rarity === "Gem" || item.itemClass === "Maps";
@@ -364,7 +370,8 @@ export function createSearchState(
 
   // Tablets are sold by rarity: a normal one is bought to craft on and can cost more than a
   // finished rare (live, Dec 2026: Breach Tablets ~48 ex normal vs ~19 ex rare).
-  const rarity = item.rarity === "Unique" ? "unique" : tablet ? item.rarity.toLowerCase() : "nonunique";
+  const ownRarity = tablet || craftingBase;
+  const rarity = item.rarity === "Unique" ? "unique" : ownRarity ? item.rarity.toLowerCase() : "nonunique";
 
   const state: SearchState = {
     game: item.game,
@@ -372,8 +379,8 @@ export function createSearchState(
     baseType,
     ...(discriminator ? { discriminator } : {}),
     ...(category ? { category } : {}),
-    // PoE Overlay drops the base type for rare/magic/normal gear and searches the category.
-    useCategory: category !== undefined && gear,
+    // PoE Overlay drops the base type and searches the category; normal items keep their base.
+    useCategory: category !== undefined && gear && !craftingBase,
     corrupted,
     foulborn: item.rarity === "Unique" ? (item.foulborn ? "yes" : "no") : "any",
     ...(item.rarity === "Unique" || gear ? { rarity } : {}),
@@ -518,7 +525,7 @@ export function buildQuery(state: SearchState, status: Status): TradeQuery {
   } else {
     query.type = type;
   }
-  // The rarity dropdown next to the header (default: Unique / Any Non-Unique, a tablet's own rarity).
+  // The rarity dropdown next to the header (default: Unique / Any Non-Unique, own rarity for tablets and normals).
   if (state.rarity) put("type_filters", "rarity", { option: state.rarity });
   // "Blighted Map (Tier 16)" is a "Map" with the blighted flag.
   if (item.blighted) put("map_filters", item.blighted === "uber" ? "map_uberblighted" : "map_blighted", { option: "true" });

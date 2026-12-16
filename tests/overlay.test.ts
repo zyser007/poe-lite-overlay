@@ -431,7 +431,23 @@ describe("default search state", () => {
     expect(rarityOf("Tablet", "Magic", "Collector's Breach Tablet")).toBe("magic");
     expect(rarityOf("Tablet", "Rare", "Doom Sign\nBreach Tablet")).toBe("rare");
     expect(rarityOf("Tablet", "Unique", "Wraeclast Besieged\nBreach Tablet")).toBe("unique");
-    expect(rarityOf("Rings", "Normal", "Amethyst Ring")).toBe("nonunique");
+    expect(rarityOf("Rings", "Rare", "Doom Loop\nAmethyst Ring")).toBe("nonunique");
+  });
+
+  it("normal gear is searched by its own base, rarity and item level", () => {
+    // Searched as "any belt, any non-unique" a ~5 ex Heavy Belt was priced at 1 ex.
+    const text = `Item Class: Belts\nRarity: Normal\nHeavy Belt\n--------\nRequires: Level 50\n--------\nItem Level: 79\n--------\n20% increased Stun Threshold (implicit)\nHas 2 Charm Slots (implicit)\n`;
+    const item = parseItemText(text, "poe2")!;
+    const state = createSearchState(item, "Heavy Belt", [], new Set(["accessory.belt"]));
+    const q = buildQuery(state, "securable").query;
+    expect(q.type).toBe("Heavy Belt");
+    expect((q.filters as any).type_filters.filters).toEqual({ rarity: { option: "normal" }, ilvl: { min: 79 } });
+    // Maps are rarity Normal too, but sell by tier: still any non-unique.
+    const map = parseItemText(`Item Class: Maps\nRarity: Normal\nMap (Tier 16)\n--------\nItem Level: 84\n`, "poe1")!;
+    expect(createSearchState(map, "Map", [], CATEGORIES).rarity).toBe("nonunique");
+    // "Any base in Belts" is still one click away.
+    state.useCategory = true;
+    expect(buildQuery(state, "securable").query.type).toBeUndefined();
   });
 
   it("PoE2 can search by chaos and Orb of Chance prices", () => {
