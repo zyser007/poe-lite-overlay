@@ -481,6 +481,25 @@ describe("default search state", () => {
     expect(ticked(state("Body Armours", "Rare", "S S S"))).toBe(false);
   });
 
+  it("an Exceptional trap is searched as a white base with 3 sockets", () => {
+    // Was searched as any non-unique Arsonist's Trap by DPS: 1 ex, rares included.
+    const text = (cls: string) =>
+      `Item Class: ${cls}\nRarity: Normal\nExceptional Arsonist's Trap\n--------\nPhysical Damage: 38-63\nFire Damage: 20-34\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.65\n--------\nRequires: Level 75\n--------\nSockets: S S S \n--------\nItem Level: 80\n`;
+    const bases = buildBaseTypeIndex({ result: [{ id: "weapon", label: "Weapons", entries: [{ type: "Arsonist's Trap" }] }] });
+    // "Some New Class": a class missing from the category table must still work.
+    for (const cls of ["Traps", "Some New Class"]) {
+      const item = parseItemText(text(cls), "poe2")!;
+      const type = resolveTradeType(bases, item.typeLine, true).type;
+      const q = buildQuery(createSearchState(item, type, [], new Set(["weapon.trap"])), "securable").query;
+      expect(q.type).toBe("Arsonist's Trap");
+      expect(q.filters).toMatchObject({
+        type_filters: { filters: { rarity: { option: "normal" }, ilvl: { min: 80 } } },
+        equipment_filters: { filters: { rune_sockets: { min: 3 } } },
+      });
+      expect((q.filters as any).equipment_filters.filters.dps).toBeUndefined();
+    }
+  });
+
   it("a tablet's remaining uses are ticked", () => {
     const idx = buildStatIndex({
       result: [{ label: "Implicit", entries: [{ id: "implicit.stat_2219129443", text: "Adds an Otherworldy Breach to a Map \n# use remaining", type: "implicit" }] }],

@@ -1,5 +1,5 @@
 // Dev-only preview of the price-check overlay in a normal browser, with canned API data.
-// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet | ultimatum | belt | robe (default paw).
+// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet | ultimatum | belt | robe | trap (default paw).
 // ?dps=1 opens it the way the DPS hotkey does (weapon DPS only, no requests).
 // ?limit=1 answers searches with a 30 s rate limit (429) to show the Search countdown.
 // Stats/filters are the real PoE1 trade data (dev/data, not committed), so matching is real.
@@ -171,7 +171,24 @@ Sockets: S S S
 Item Level: 80
 `;
 
+const TRAP = `Item Class: Traps
+Rarity: Normal
+Exceptional Arsonist's Trap
+--------
+Physical Damage: 38-63
+Fire Damage: 20-34
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.65
+--------
+Requires: Level 75
+--------
+Sockets: S S S 
+--------
+Item Level: 80
+`;
+
 const samples: Record<string, string> = {
+  trap: TRAP,
   robe: ROBE,
   belt: BELT,
   ultimatum: ULTIMATUM,

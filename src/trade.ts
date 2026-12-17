@@ -214,6 +214,7 @@ const CLASS_TO_CATEGORY: Record<string, string> = {
   Spears: "weapon.spear",
   Flails: "weapon.flail",
   Talismans: "weapon.talisman",
+  Traps: "weapon.trap", // PoE2
   Jewels: "jewel",
   "Abyss Jewels": "jewel.abyss",
   "Life Flasks": "flask",
@@ -224,7 +225,7 @@ const CLASS_TO_CATEGORY: Record<string, string> = {
 };
 
 /** Most rune sockets a PoE2 item can be crafted to; only "exceptional" bases drop with more. */
-const TWO_SOCKET_CLASSES = new Set(["Body Armours", "Bows", "Crossbows", "Staves", "Quarterstaves", "Two Hand Maces", "Two Hand Axes", "Two Hand Swords"]);
+const TWO_SOCKET_CLASSES = new Set(["Body Armours", "Bows", "Crossbows", "Staves", "Quarterstaves", "Two Hand Maces", "Two Hand Axes", "Two Hand Swords", "Talismans", "Traps"]);
 const usualSockets = (itemClass?: string) => (TWO_SOCKET_CLASSES.has(itemClass ?? "") ? 2 : 1);
 
 export function categoryFor(item: ParsedItem, known: Set<string>): string | undefined {
@@ -314,9 +315,12 @@ export function createSearchState(
   const tablet = /Tablet/.test(item.itemClass ?? "");
   if (tablet) for (const m of mods) if (/\buses? remaining\b/i.test(m.line)) m.enabled = true;
 
-  // White equipment is a crafting base. Maps, heist items etc. have no category and stay as they were.
+  // White equipment is a crafting base; maps, heist items etc. stay as they were. Weapon and
+  // defence values count too, so a class the table above doesn't know (as PoE2's traps once
+  // were) is not priced like every rare on the base.
   const category = categoryFor(item, knownCategories);
-  const craftingBase = item.rarity === "Normal" && category !== undefined;
+  const equipment = category !== undefined || isWeapon || !!(item.armour || item.evasion || item.energyShield || item.ward || item.blockChance);
+  const craftingBase = item.rarity === "Normal" && equipment;
 
   // ----- properties, in tooltip order -----
   const props: PropFilter[] = [];
@@ -334,7 +338,7 @@ export function createSearchState(
     props.push(prop("sockets", "Sockets", item.sockets, true));
   } else if (item.sockets !== undefined && item.game === "poe1") {
     props.push(prop("sockets", "Sockets", item.sockets, false));
-  } else if (item.sockets && category !== undefined) {
+  } else if (item.sockets && equipment) {
     // Live, Dec 2026 (normal, ilvl 79+): a Vile Robe is 1 ex, one with 3 sockets 3-4 div.
     // Up to the usual count anyone can add them, so those are shown but not searched.
     const exceptional = (item.rarity === "Normal" || item.rarity === "Magic") && item.sockets > usualSockets(item.itemClass);
@@ -359,7 +363,8 @@ export function createSearchState(
     // Caster weapons (any "Spell" mod) are not priced by their attack DPS:
     // ticking it turned a +1/+1 spell rune dagger search into 0 results.
     const caster = mods.some((m) => /\bSpells?\b|Spell Skill Gems/.test(m.line));
-    props.push(prop("dps", "DPS", total, gear && !caster));
+    // A white weapon's DPS is just its base and quality, and the base is already searched.
+    props.push(prop("dps", "DPS", total, gear && !caster && !craftingBase));
     if (item.physDps) props.push(prop("pdps", "Physical DPS", item.physDps, false));
     if (item.eleDps) props.push(prop("edps", "Elemental DPS", item.eleDps, false));
   }
