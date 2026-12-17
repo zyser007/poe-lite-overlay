@@ -548,7 +548,7 @@ export function buildQuery(state: SearchState, status: Status): TradeQuery {
   const stats = state.mods
     .filter((m) => m.enabled)
     .map((m) => {
-      const { id, option } = statFilterFor(m.stat.id);
+      const { id, option } = statFilterFor(m.stat.id, state.game);
       const value: Record<string, unknown> = {};
       if (option !== undefined) value.option = option;
       if (m.min !== undefined) value.min = m.min;

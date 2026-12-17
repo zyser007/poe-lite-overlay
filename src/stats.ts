@@ -1,7 +1,7 @@
 // Matches item mod lines to trade API stat ids (from /data/stats), computes pseudo totals,
 // and resolves base types (from /data/items).
 
-import type { ModLine, ModType, ParsedItem } from "./parser";
+import type { Game, ModLine, ModType, ParsedItem } from "./parser";
 
 export interface StatEntry {
   id: string;
@@ -61,6 +61,8 @@ const NUMBER = /\d+(?:\.\d+)?/g;
 export function fuzzyKey(text: string): string {
   return text
     .toLowerCase()
+    // PoE1 Mageblood: "Flasks constantly apply their ... Effects", listed as "applies its ... Effect".
+    .replace(/\bapply their\b/g, "applies its")
     .replace(/\+/g, "")
     .replace(NUMBER, "#")
     .replace(/\b(an|a)\b(?= additional)/g, "#")
@@ -86,11 +88,13 @@ export function buildStatIndex(data: StatsApiResponse): StatIndex {
 
 /**
  * Trade filter for a stat. Option stats (anoints, cluster jewel notables, ...) carry
- * their option in the id ("enchant.stat_3948993189|9") and are searched by option.
+ * their option in the id ("enchant.stat_3948993189|9"). PoE1 wants that split into id and
+ * option; PoE2 wants the whole id (live, Dec 2026, Mageblood with Legacy of Ruby: 62 results
+ * by "...|9", 0 by option 9).
  */
-export function statFilterFor(id: string): { id: string; option?: number | string } {
+export function statFilterFor(id: string, game: Game): { id: string; option?: number | string } {
   const bar = id.indexOf("|");
-  if (bar === -1) return { id };
+  if (bar === -1 || game === "poe2") return { id };
   const opt = id.slice(bar + 1);
   return { id: id.slice(0, bar), option: /^\d+$/.test(opt) ? Number(opt) : opt };
 }

@@ -116,8 +116,10 @@ const LOCAL_PROPERTY =
   /^(Armour|Evasion Rating|Evasion|Energy Shield|Ward|Physical Damage|Elemental Damage|Attacks per Second|Critical Strike Chance|Critical Hit Chance|Chance to Block|Block chance|Reload Time):/;
 /** "94(90-99)" -> "94", also handles negatives and en/em dashes. */
 const ROLL_RANGE = /(\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)(?:\s*[-–—]\s*(-?\d+(?:\.\d+)?))?\)/g;
+/** "Legacy of Ruby(Amethyst-Topaz)": a roll picked from a list of names (PoE2's Mageblood). */
+const NAME_RANGE = /(?<=[A-Za-z])\([A-Z][A-Za-z' ]*\s*[-–—]\s*[A-Z][A-Za-z' ]*\)/g;
 
-/** Strips advanced-copy roll ranges and returns them in order of appearance. */
+/** Strips advanced-copy roll ranges and returns the numeric ones in order of appearance. */
 export function stripRanges(line: string): { text: string; ranges: [number, number][] } {
   const ranges: [number, number][] = [];
   const text = line.replace(ROLL_RANGE, (_m, value: string, lo: string, hi?: string) => {
@@ -125,7 +127,7 @@ export function stripRanges(line: string): { text: string; ranges: [number, numb
     const b = hi === undefined ? a : Math.abs(Number(hi));
     ranges.push([Math.min(a, b), Math.max(a, b)]);
     return value;
-  });
+  }).replace(NAME_RANGE, "");
   return { text, ranges };
 }
 

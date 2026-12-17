@@ -500,6 +500,36 @@ describe("default search state", () => {
     }
   });
 
+  it("Mageblood's mods are matched (PoE2 legacies, PoE1 flask line)", () => {
+    expect(stripRanges("Legacy of Ruby(Amethyst-Topaz)")).toEqual({ text: "Legacy of Ruby", ranges: [] });
+    expect(stripRanges("Legacy of Ruby(Amethyst—Topaz)").text).toBe("Legacy of Ruby");
+    expect(stripRanges("94(90-99)% increased Damage (Local)")).toEqual({ text: "94% increased Damage (Local)", ranges: [[90, 99]] });
+    const idx = buildStatIndex({
+      result: [
+        {
+          label: "Explicit",
+          entries: [
+            { id: "explicit.stat_264262054|9", text: "Legacy of Ruby", type: "explicit" },
+            { id: "explicit.stat_264262054|11", text: "Legacy of Silver", type: "explicit" },
+            { id: "explicit.stat_2388347909", text: "Leftmost # Magic Utility Flask constantly applies its Flask Effect to you", type: "explicit" },
+          ],
+        },
+      ],
+    });
+    const mods = (game: "poe1" | "poe2", lines: string) => {
+      const text = `Item Class: Belts\nRarity: Unique\nMageblood\nUtility Belt\n--------\nItem Level: 82\n--------\n${lines}\n`;
+      const item = parseItemText(text, game)!;
+      return buildQuery(createSearchState(item, "Utility Belt", matchMods(idx, item), CATEGORIES), "securable").query.stats;
+    };
+    const unique = "{ Unique Modifier }\n";
+    expect(mods("poe2", `${unique}Legacy of Ruby(Amethyst-Topaz)\n${unique}Legacy of Silver(Amethyst-Topaz)`)).toMatchObject([
+      { filters: [{ id: "explicit.stat_264262054|9" }, { id: "explicit.stat_264262054|11" }] },
+    ]);
+    expect(mods("poe1", `${unique}Leftmost 4 Magic Utility Flasks constantly apply their Flask Effects to you`)).toMatchObject([
+      { filters: [{ id: "explicit.stat_2388347909", value: { min: 4 } }] },
+    ]);
+  });
+
   it("a tablet's remaining uses are ticked", () => {
     const idx = buildStatIndex({
       result: [{ label: "Implicit", entries: [{ id: "implicit.stat_2219129443", text: "Adds an Otherworldy Breach to a Map \n# use remaining", type: "implicit" }] }],
@@ -872,7 +902,7 @@ describe("matching upgrades", () => {
     const mods = matchMods(optIndex, item);
     const opt = mods.find((m) => m.modType === "enchant")!;
     expect(opt.stat.id).toBe("enchant.stat_3948993189|9");
-    expect(statFilterFor(opt.stat.id)).toEqual({ id: "enchant.stat_3948993189", option: 9 });
+    expect(statFilterFor(opt.stat.id, "poe1")).toEqual({ id: "enchant.stat_3948993189", option: 9 });
     // Ticked by default: the enchant decides what kind of cluster jewel this is.
     const q = buildQuery(createSearchState(item, "Large Cluster Jewel", [opt], CATEGORIES), "online");
     expect((q.query.stats as { filters: unknown[] }[])[0].filters).toEqual([
