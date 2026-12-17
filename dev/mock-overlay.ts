@@ -1,5 +1,5 @@
 // Dev-only preview of the price-check overlay in a normal browser, with canned API data.
-// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet | ultimatum | belt (default paw).
+// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet | ultimatum | belt | robe (default paw).
 // ?dps=1 opens it the way the DPS hotkey does (weapon DPS only, no requests).
 // ?limit=1 answers searches with a 30 s rate limit (429) to show the Search countdown.
 // Stats/filters are the real PoE1 trade data (dev/data, not committed), so matching is real.
@@ -158,7 +158,21 @@ Item Level: 79
 Has 2(1-3) Charm Slots
 `;
 
+const ROBE = `Item Class: Body Armours
+Rarity: Normal
+Vile Robe
+--------
+Energy Shield: 180
+--------
+Requires: Level 65, 121 Int
+--------
+Sockets: S S S 
+--------
+Item Level: 80
+`;
+
 const samples: Record<string, string> = {
+  robe: ROBE,
   belt: BELT,
   ultimatum: ULTIMATUM,
   tablet: TABLET,

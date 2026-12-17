@@ -223,6 +223,10 @@ const CLASS_TO_CATEGORY: Record<string, string> = {
   Charms: "flask.charm",
 };
 
+/** Most rune sockets a PoE2 item can be crafted to; only "exceptional" bases drop with more. */
+const TWO_SOCKET_CLASSES = new Set(["Body Armours", "Bows", "Crossbows", "Staves", "Quarterstaves", "Two Hand Maces", "Two Hand Axes", "Two Hand Swords"]);
+const usualSockets = (itemClass?: string) => (TWO_SOCKET_CLASSES.has(itemClass ?? "") ? 2 : 1);
+
 export function categoryFor(item: ParsedItem, known: Set<string>): string | undefined {
   if (!item.itemClass) return undefined;
   let cat = CLASS_TO_CATEGORY[item.itemClass];
@@ -330,6 +334,11 @@ export function createSearchState(
     props.push(prop("sockets", "Sockets", item.sockets, true));
   } else if (item.sockets !== undefined && item.game === "poe1") {
     props.push(prop("sockets", "Sockets", item.sockets, false));
+  } else if (item.sockets && category !== undefined) {
+    // Live, Dec 2026 (normal, ilvl 79+): a Vile Robe is 1 ex, one with 3 sockets 3-4 div.
+    // Up to the usual count anyone can add them, so those are shown but not searched.
+    const exceptional = (item.rarity === "Normal" || item.rarity === "Magic") && item.sockets > usualSockets(item.itemClass);
+    props.push(prop("sockets", "Rune Sockets", item.sockets, exceptional));
   }
   if (item.links !== undefined && item.links > 1) props.push(prop("links", "Links", item.links, item.links >= 5));
   if (item.rarity === "Gem") {
@@ -365,7 +374,8 @@ export function createSearchState(
 
   // Corrupted maps can't be rolled or upgraded any more and sell cheaper (live, Covens: an
   // Originator T16 from 19c corrupted vs 25c not), so an uncorrupted map compares with its kind.
-  const pinCorruption = item.rarity === "Unique" || item.rarity === "Gem" || item.itemClass === "Maps";
+  // Nor can a crafting base (3-socket Vile Robes: 1 div corrupted, 3-4 div not).
+  const pinCorruption = item.rarity === "Unique" || item.rarity === "Gem" || item.itemClass === "Maps" || craftingBase;
   const corrupted: Tri = item.corrupted ? "yes" : pinCorruption ? "no" : "any";
 
   // Tablets are sold by rarity: a normal one is bought to craft on and can cost more than a

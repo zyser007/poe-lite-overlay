@@ -460,6 +460,27 @@ describe("default search state", () => {
     expect(buildExchangeQuery("poe2", "vaal").query.have).toEqual(["exalted", "divine"]);
   });
 
+  it("PoE2 exceptional bases are searched by rune sockets", () => {
+    const state = (cls: string, rarity: string, sockets: string) => {
+      const names = rarity === "Rare" ? "Doom Shell\nVile Robe" : "Vile Robe";
+      const text = `Item Class: ${cls}\nRarity: ${rarity}\n${names}\n--------\nEnergy Shield: 180\n--------\nRequires: Level 65\n--------\nSockets: ${sockets} \n--------\nItem Level: 80\n`;
+      const known = new Set(["armour.chest", "armour.boots"]);
+      return createSearchState(parseItemText(text, "poe2")!, "Vile Robe", [], known);
+    };
+    const ticked = (s: ReturnType<typeof state>) => s.props.find((p) => p.key === "sockets")?.enabled;
+    const exceptional = state("Body Armours", "Normal", "S S S");
+    expect(buildQuery(exceptional, "securable").query.filters).toMatchObject({
+      equipment_filters: { filters: { rune_sockets: { min: 3 } } },
+      misc_filters: { filters: { corrupted: { option: "false" } } },
+    });
+    applyMode(exceptional, "broad");
+    expect(exceptional.props.find((p) => p.key === "sockets")!.min).toBe(3);
+    expect(ticked(state("Body Armours", "Normal", "S S"))).toBe(false); // anyone can add two
+    expect(ticked(state("Boots", "Normal", "S S"))).toBe(true);
+    expect(ticked(state("Boots", "Normal", "S"))).toBe(false);
+    expect(ticked(state("Body Armours", "Rare", "S S S"))).toBe(false);
+  });
+
   it("a tablet's remaining uses are ticked", () => {
     const idx = buildStatIndex({
       result: [{ label: "Implicit", entries: [{ id: "implicit.stat_2219129443", text: "Adds an Otherworldy Breach to a Map \n# use remaining", type: "implicit" }] }],
