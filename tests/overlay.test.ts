@@ -296,6 +296,31 @@ describe("default search state", () => {
     expect(state.props.filter((p) => ["evasion", "es"].includes(p.key)).every((p) => !p.enabled)).toBe(true);
   });
 
+  it("PoE2 Hand of Wisdom and Action (real log): 'per 20 Dexterity' is not the 'per 10' stat", () => {
+    const text = `Item Class: Gloves\r\nRarity: Unique\r\nHand of Wisdom and Action\r\nSpiral Wraps\r\n--------\r\nEvasion Rating: 43\r\nEnergy Shield: 15\r\n--------\r\nRequires: Level 33, 24 Dex, 24 Int\r\n--------\r\nItem Level: 81\r\n--------\r\n{ Unique Modifier — Attribute }\n+15(15-25) to Dexterity\r\n{ Unique Modifier — Attribute }\n+19(15-25) to Intelligence\r\n{ Unique Modifier — Attack, Speed }\n1% increased Attack Speed per 20 Dexterity\r\n{ Unique Modifier — Elemental, Lightning, Attack }\nAdds 1 to 10 Lightning Damage to Attacks per 20 Intelligence\r\n--------\r\nShe thinks and we act.\r\n`;
+    const idx = buildStatIndex({
+      result: [
+        {
+          label: "Explicit",
+          entries: [
+            { id: "explicit.stat_3261801346", text: "# to Dexterity", type: "explicit" },
+            { id: "explicit.stat_328541901", text: "# to Intelligence", type: "explicit" },
+            { id: "explicit.stat_889691035", text: "#% increased Attack Speed per 10 Dexterity", type: "explicit" },
+            { id: "explicit.stat_3111921451", text: "Adds # to # Lightning Damage to Attacks per 20 Intelligence", type: "explicit" },
+            { id: "explicit.stat_720908147", text: "#% increased Attack Speed per 20 Dexterity", type: "explicit" },
+            { id: "explicit.stat_2241560081", text: "#% increased Attack Speed per 25 Dexterity", type: "explicit" },
+          ],
+        },
+      ],
+    });
+    const item = parseItemText(text, "poe2")!;
+    const mods = matchMods(idx, item);
+    const by = (re: RegExp) => mods.find((m) => re.test(m.line))!;
+    expect(by(/Attack Speed per 20/)).toMatchObject({ stat: { id: "explicit.stat_720908147" }, value: 1 });
+    expect(by(/Lightning Damage/)).toMatchObject({ stat: { id: "explicit.stat_3111921451" }, value: 5.5 });
+    expect(by(/to Dexterity/).stat.id).toBe("explicit.stat_3261801346");
+  });
+
   it("Replica Dragonfang's Flight (real advanced copy): gem mod, catalyst quality, 'reduced' as max", () => {
     const text = `Item Class: Amulets\nRarity: Unique\nReplica Dragonfang's Flight\nOnyx Amulet\n--------\nQuality (Attribute Modifiers): +20% (augmented)\n--------\nRequirements:\nLevel: 56\n--------\nItem Level: 85\n--------\nAllocates Safeguard (enchant)\n--------\n{ Implicit Modifier — Attribute  — 20% Increased }\n+16(10-16) to all Attributes\n(Attributes are Strength, Dexterity, and Intelligence)\n--------\n{ Unique Modifier }\n+3 to Level of all Exsanguinate(...) Gems\n{ Unique Modifier — Elemental, Resistance }\n+8(5-10)% to all Elemental Resistances\n{ Unique Modifier }\n10(5-10)% increased Reservation Efficiency of Skills\n{ Unique Modifier }\nItems and Gems have 9(10-5)% reduced Attribute Requirements\n`;
     const idx = buildStatIndex({

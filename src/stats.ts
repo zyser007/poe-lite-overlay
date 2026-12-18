@@ -137,6 +137,32 @@ export function variants(template: string): { template: string; sign: number }[]
   return out;
 }
 
+/**
+ * The line as a template with every number as "#", then (up to 4 numbers) each mix of numbers
+ * kept as written, fewest kept first. `values` are the numbers that became "#".
+ */
+export function numberTemplates(line: string): { template: string; values: number[] }[] {
+  const nums = [...line.matchAll(NUMBER)];
+  const out = [lineToTemplate(line)];
+  if (nums.length === 0 || nums.length > 4) return out;
+  const masks: number[] = [];
+  for (let mask = 1; mask < 1 << nums.length; mask++) masks.push(mask);
+  const bits = (m: number) => m.toString(2).replace(/0/g, "").length;
+  masks.sort((a, b) => bits(a) - bits(b) || a - b);
+  for (const keep of masks) {
+    let template = "";
+    let at = 0;
+    const values: number[] = [];
+    nums.forEach((n, i) => {
+      template += line.slice(at, n.index) + (keep & (1 << i) ? n[0] : "#");
+      if (!(keep & (1 << i))) values.push(Number(n[0]));
+      at = n.index! + n[0].length;
+    });
+    out.push({ template: template + line.slice(at), values });
+  }
+  return out;
+}
+
 function pickValue(template: string, values: number[]): number | undefined {
   if (values.length === 0) return undefined;
   // "Adds # to # X Damage" is searched by the average of the two numbers.
@@ -165,16 +191,20 @@ function lookup(
     if (stat && !/#/.test(stat.text)) return { stat, value: undefined, sign: 1 };
   }
 
-  // 2. Number templates with sign / reduced / less variants.
+  // 2. Number templates with sign / reduced / less variants. Every number as "#" first, then
+  //    with some numbers kept as written: "1% increased Attack Speed per 20 Dexterity" is its
+  //    own stat next to "per 10" and "per 25" ones (PoE2 Hand of Wisdom and Action).
   const { template, values } = lineToTemplate(text);
-  for (const type of types) {
-    for (const v of variants(template)) {
-      const local = index.byKey.get(`${type}|${v.template} (Local)`);
-      const global = index.byKey.get(`${type}|${v.template}`);
-      const stat = preferLocal ? local ?? global : global ?? local;
-      if (stat) {
-        const raw = pickValue(v.template, values);
-        return { stat, value: raw === undefined ? undefined : raw * v.sign, sign: v.sign };
+  for (const t of numberTemplates(text)) {
+    for (const type of types) {
+      for (const v of variants(t.template)) {
+        const local = index.byKey.get(`${type}|${v.template} (Local)`);
+        const global = index.byKey.get(`${type}|${v.template}`);
+        const stat = preferLocal ? local ?? global : global ?? local;
+        if (stat) {
+          const raw = pickValue(v.template, t.values);
+          return { stat, value: raw === undefined ? undefined : raw * v.sign, sign: v.sign };
+        }
       }
     }
   }
