@@ -331,6 +331,11 @@ export function createSearchState(
     const ticked = craftingBase || (item.rarity !== "Rare" && gear && item.itemLevel >= ilvlThreshold);
     props.push(prop("ilvl", "Item Level", item.itemLevel, ticked));
   }
+  // A Wombgift sells by its exact level, and higher is not better (live, Dec 2026, Banded:
+  // 50 ex at level 65, 4-7 ex at 79), so it gets a maximum too. Both can be edited.
+  if (item.itemClass === "Wombgifts" && item.itemLevel !== undefined) {
+    props.push({ ...prop("ilvl", "Item Level", item.itemLevel, true), max: item.itemLevel });
+  }
   if (item.requiredLevel !== undefined && item.rarity !== "Gem") {
     props.push({ key: "reqLevel", label: "Requires Level", value: item.requiredLevel, enabled: false, min: undefined, max: item.requiredLevel });
   }

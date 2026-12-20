@@ -567,6 +567,22 @@ describe("default search state", () => {
     }
   });
 
+  it("Wombgifts are searched by their exact item level, with an editable min and max", () => {
+    const text = `Item Class: Wombgifts\nRarity: Currency\nBanded Wombgift\n--------\nItem Level: 65\nRequires 846 Hiveblood\n--------\nCan grow into a Belt on the Genesis Tree\n`;
+    const state = createSearchState(parseItemText(text, "poe2")!, "Banded Wombgift", [], CATEGORIES);
+    const ilvl = () => (buildQuery(state, "securable").query.filters as any).type_filters?.filters.ilvl;
+    expect(buildQuery(state, "securable").query.type).toBe("Banded Wombgift");
+    expect(ilvl()).toEqual({ min: 65, max: 65 });
+    applyMode(state, "broad");
+    expect(ilvl()).toEqual({ min: 65, max: 65 });
+    const p = state.props.find((x) => x.key === "ilvl")!;
+    p.min = undefined;
+    p.max = 70;
+    expect(ilvl()).toEqual({ max: 70 });
+    p.enabled = false;
+    expect(ilvl()).toBeUndefined();
+  });
+
   it("Inscribed Ultimatum is searched by area level and trial hint", () => {
     const text = `Item Class: Inscribed Ultimatum\nRarity: Currency\nInscribed Ultimatum\n--------\nArea Level: 79\nNumber of Trials: 10\nCowardly\n--------\nItem Level: 79\n--------\nTake this item to The Temple of Chaos to participate in a Trial of Chaos.\n`;
     const item = parseItemText(text, "poe2")!;
