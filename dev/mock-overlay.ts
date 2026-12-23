@@ -1,5 +1,5 @@
 // Dev-only preview of the price-check overlay in a normal browser, with canned API data.
-// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet | ultimatum | belt | robe | trap | wombgift (default paw).
+// Pick the sample with ?item=paw | svalinn | currency | rare | unique | foulborn | influenced | blueprint | weapon | tablet | ultimatum | belt | robe | trap | wombgift | magicring (default paw).
 // ?dps=1 opens it the way the DPS hotkey does (weapon DPS only, no requests).
 // ?limit=1 answers searches with a 30 s rate limit (429) to show the Search countdown.
 // Stats/filters are the real PoE1 trade data (dev/data, not committed), so matching is real.
@@ -131,6 +131,23 @@ Adds an Otherworldy Breach to a Map
 Can be used in a personal Map Device to add modifiers to a Map.
 `;
 
+const MAGIC_RING = `Item Class: Rings
+Rarity: Magic
+Magmatic Amethyst Ring of the Rainbow
+--------
+Requires: Level 60
+--------
+Item Level: 80
+--------
+{ Implicit Modifier — Chaos, Resistance }
++8(7-13)% to Chaos Resistance
+--------
+{ Prefix Modifier "Magmatic" (Tier: 1) — Damage, Elemental, Fire }
+39(35-40)% increased Fire Damage
+{ Suffix Modifier "of the Rainbow" (Tier: 1) — Elemental, Fire, Cold, Lightning, Resistance }
++15(15-16)% to all Elemental Resistances
+`;
+
 const WOMBGIFT = `Item Class: Wombgifts
 Rarity: Currency
 Banded Wombgift
@@ -205,6 +222,7 @@ const samples: Record<string, string> = {
   belt: BELT,
   ultimatum: ULTIMATUM,
   wombgift: WOMBGIFT,
+  magicring: MAGIC_RING,
   tablet: TABLET,
   weapon: WEAPON,
   unid: UNID_ONYX,

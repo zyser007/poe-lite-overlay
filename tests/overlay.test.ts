@@ -567,6 +567,32 @@ describe("default search state", () => {
     }
   });
 
+  it("magic gear is searched by its own base and rarity (real log: magic Amethyst Ring from 1 div)", () => {
+    const text = `Item Class: Rings\r\nRarity: Magic\r\nMagmatic Amethyst Ring of the Rainbow\r\n--------\r\nRequires: Level 60\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Implicit Modifier — Chaos, Resistance }\n+8(7-13)% to Chaos Resistance\r\n--------\r\n{ Prefix Modifier "Magmatic" (Tier: 1) — Damage, Elemental, Fire }\n39(35-40)% increased Fire Damage\r\n{ Suffix Modifier "of the Rainbow" (Tier: 1) — Elemental, Fire, Cold, Lightning, Resistance }\n+15(15-16)% to all Elemental Resistances\r\n`;
+    const idx = buildStatIndex({
+      result: [
+        {
+          label: "Explicit",
+          entries: [
+            { id: "explicit.stat_3962278098", text: "#% increased Fire Damage", type: "explicit" },
+            { id: "explicit.stat_2901986750", text: "#% to all Elemental Resistances", type: "explicit" },
+          ],
+        },
+      ],
+    });
+    const item = parseItemText(text, "poe2")!;
+    const state = createSearchState(item, "Amethyst Ring", matchMods(idx, item), new Set(["accessory.ring"]));
+    const q = buildQuery(state, "securable").query as any;
+    expect(q.type).toBe("Amethyst Ring");
+    expect(q.filters.type_filters.filters.rarity).toEqual({ option: "magic" });
+    expect(q.filters.type_filters.filters.category).toBeUndefined();
+    expect(q.filters.misc_filters.filters.corrupted).toEqual({ option: "false" });
+    expect(q.stats[0].filters.map((f: any) => f.id)).toEqual(["explicit.stat_3962278098", "explicit.stat_2901986750"]);
+    // Rares are one click away.
+    state.rarity = "nonunique";
+    expect((buildQuery(state, "securable").query as any).filters.type_filters.filters.rarity).toEqual({ option: "nonunique" });
+  });
+
   it("Wombgifts are searched by their exact item level, with an editable min and max", () => {
     const text = `Item Class: Wombgifts\nRarity: Currency\nBanded Wombgift\n--------\nItem Level: 65\nRequires 846 Hiveblood\n--------\nCan grow into a Belt on the Genesis Tree\n`;
     const state = createSearchState(parseItemText(text, "poe2")!, "Banded Wombgift", [], CATEGORIES);

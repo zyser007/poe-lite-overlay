@@ -250,6 +250,7 @@ function prop(key: PropKey, label: string, value: number, enabled: boolean, min 
  * - rare/magic gear is searched by item category, never by its base type;
  * - normal gear is a crafting base: its own base type, rarity and item level (this differs
  *   from PoE Overlay, whose category search priced a 5 ex Heavy Belt at 1 ex);
+ * - magic gear is a crafting base too: its own base type and rarity, so rares don't set its price;
  * - uniques select every non-implicit stat with an exact match, plus corrupted/Foulborn state;
  * - rares select pseudo totals; we add tier 1-2 and fractured mods from advanced copy.
  */
@@ -321,6 +322,10 @@ export function createSearchState(
   const category = categoryFor(item, knownCategories);
   const equipment = category !== undefined || isWeapon || !!(item.armour || item.evasion || item.energyShield || item.ward || item.blockChance);
   const craftingBase = item.rarity === "Normal" && equipment;
+  // Magic gear is bought to craft on, and a good one costs more than a finished rare (live,
+  // Dec 2026: a magic Amethyst Ring with 39% fire damage and 15% all res from 1 div; with
+  // rares in the search it showed under 0.02 div). Its base matters too (the implicit).
+  const magicBase = item.rarity === "Magic" && equipment;
 
   // ----- properties, in tooltip order -----
   const props: PropFilter[] = [];
@@ -385,12 +390,12 @@ export function createSearchState(
   // Corrupted maps can't be rolled or upgraded any more and sell cheaper (live, Covens: an
   // Originator T16 from 19c corrupted vs 25c not), so an uncorrupted map compares with its kind.
   // Nor can a crafting base (3-socket Vile Robes: 1 div corrupted, 3-4 div not).
-  const pinCorruption = item.rarity === "Unique" || item.rarity === "Gem" || item.itemClass === "Maps" || craftingBase;
+  const pinCorruption = item.rarity === "Unique" || item.rarity === "Gem" || item.itemClass === "Maps" || craftingBase || magicBase;
   const corrupted: Tri = item.corrupted ? "yes" : pinCorruption ? "no" : "any";
 
-  // Tablets are sold by rarity: a normal one is bought to craft on and can cost more than a
+  // Tablets and normal/magic gear are sold by rarity: a normal tablet is bought to craft on and can cost more than a
   // finished rare (live, Dec 2026: Breach Tablets ~48 ex normal vs ~19 ex rare).
-  const ownRarity = tablet || craftingBase;
+  const ownRarity = tablet || craftingBase || magicBase;
   const rarity = item.rarity === "Unique" ? "unique" : ownRarity ? item.rarity.toLowerCase() : "nonunique";
 
   const state: SearchState = {
@@ -399,8 +404,8 @@ export function createSearchState(
     baseType,
     ...(discriminator ? { discriminator } : {}),
     ...(category ? { category } : {}),
-    // PoE Overlay drops the base type and searches the category; normal items keep their base.
-    useCategory: category !== undefined && gear && !craftingBase,
+    // PoE Overlay drops the base type and searches the category; normal and magic gear keep their base.
+    useCategory: category !== undefined && gear && !craftingBase && !magicBase,
     corrupted,
     foulborn: item.rarity === "Unique" ? (item.foulborn ? "yes" : "no") : "any",
     ...(item.rarity === "Unique" || gear ? { rarity } : {}),
