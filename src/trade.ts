@@ -54,6 +54,7 @@ export type PropKey =
   | "sockets"
   | "quality"
   | "gemLevel"
+  | "gemSockets"
   | "mapTier"
   | "dps"
   | "pdps"
@@ -356,7 +357,14 @@ export function createSearchState(
   }
   if (item.links !== undefined && item.links > 1) props.push(prop("links", "Links", item.links, item.links >= 5));
   if (item.rarity === "Gem") {
-    if (item.gemLevel !== undefined) props.push(prop("gemLevel", "Level", item.gemLevel, true));
+    // PoE2 gems sell by their own level, and higher is not always better: level 20 Repulsions
+    // are the cheapest (9 ex, live, Dec 2026) and hid the price of a level 13.
+    if (item.gemLevel !== undefined) {
+      props.push({ ...prop("gemLevel", "Level", item.gemLevel, true), ...(item.game === "poe2" ? { max: item.gemLevel } : {}) });
+    }
+    // Two sockets is the usual count, so only more than that is searched (live, Dec 2026,
+    // Repulsion level 20: 9 ex with 2, 50 ex with 4, 2 div with 5).
+    if (item.game === "poe2" && item.sockets) props.push(prop("gemSockets", "Gem Sockets", item.sockets, item.sockets > 2));
     props.push(prop("quality", "Quality", item.quality ?? 0, item.quality !== undefined));
   } else if (item.quality !== undefined && item.quality > 0) {
     props.push(prop("quality", "Quality", item.quality, item.quality > 20));
@@ -465,7 +473,7 @@ export function applyMode(state: SearchState, mode: MatchMode) {
   }
   for (const p of state.props) {
     if (p.key === "reqLevel") continue; // a maximum, set at creation
-    if (p.exact || ["ilvl", "links", "sockets", "gemLevel", "areaLevel", "heistWings", "heistMaxWings"].includes(p.key)) {
+    if (p.exact || ["ilvl", "links", "sockets", "gemLevel", "gemSockets", "areaLevel", "heistWings", "heistMaxWings"].includes(p.key)) {
       p.min = p.value;
       continue;
     }
@@ -490,6 +498,7 @@ const PROP_LOCATION: Record<Game, Record<PropKey, [group: string, id: string]>> 
     ilvl: ["misc_filters", "ilvl"],
     quality: ["misc_filters", "quality"],
     gemLevel: ["misc_filters", "gem_level"],
+    gemSockets: ["misc_filters", "gem_sockets"], // PoE2 only; never created for PoE1
     links: ["socket_filters", "links"],
     sockets: ["socket_filters", "sockets"],
     mapTier: ["map_filters", "map_tier"],
@@ -511,6 +520,7 @@ const PROP_LOCATION: Record<Game, Record<PropKey, [group: string, id: string]>> 
     ilvl: ["type_filters", "ilvl"],
     quality: ["type_filters", "quality"],
     gemLevel: ["misc_filters", "gem_level"],
+    gemSockets: ["misc_filters", "gem_sockets"],
     links: ["equipment_filters", "rune_sockets"], // PoE2 has no links; never created
     sockets: ["equipment_filters", "rune_sockets"],
     mapTier: ["map_filters", "map_tier"],

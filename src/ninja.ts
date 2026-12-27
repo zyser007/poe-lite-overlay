@@ -22,6 +22,8 @@ export const EXCHANGE_TYPES: Record<Game, string[]> = {
 
 /** Hints to try a likely type first, by item class / rarity. */
 function exchangeTypeOrder(game: Game, item: ParsedItem): string[] {
+  // The only gems on these pages; don't load all the others for an ordinary support gem.
+  if (item.rarity === "Gem") return game === "poe2" ? ["LineageSupportGems"] : [];
   const all = EXCHANGE_TYPES[game];
   const first: string[] = [];
   const cls = item.itemClass ?? "";

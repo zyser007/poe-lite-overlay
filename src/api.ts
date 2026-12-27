@@ -270,5 +270,7 @@ export async function getUniqueInfo(
 export async function getNinjaPrice(game: Game, league: string, item: ParsedItem, exchangeable: boolean): Promise<NinjaPrice | undefined> {
   if (exchangeable) return ninjaExchangePrice(ninjaGet, game, league, item);
   if (item.rarity === "Unique") return ninjaUniquePrice(ninjaGet, game, league, item);
+  // Lineage gems never have listings on the trade site (11 of 11 real checks found 0, Dec 2026).
+  if (item.rarity === "Gem" && item.itemClass === "Support Gems") return ninjaExchangePrice(ninjaGet, game, league, item);
   return undefined;
 }

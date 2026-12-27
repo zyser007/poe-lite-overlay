@@ -593,6 +593,22 @@ describe("default search state", () => {
     expect((buildQuery(state, "securable").query as any).filters.type_filters.filters.rarity).toEqual({ option: "nonunique" });
   });
 
+  it("PoE2 gems are searched by their own level, and by sockets above the usual two (real log: Repulsion)", () => {
+    const text = `Item Class: Skill Gems\nRarity: Gem\nRepulsion\n--------\nSpell, Attack, Trigger, AoE, Physical, Duration, Curse, Repeatable\nLevel: 13\nCost: 19 Ward\nCast Time: 0.50s\n--------\nRequires: Level 52 (unmet)\n--------\nSockets: G G \n--------\nRepulsion\n--------\nCurse does not apply to enemies above level 66\n`;
+    const misc = (raw: string, game: "poe1" | "poe2" = "poe2") => {
+      const state = createSearchState(parseItemText(raw, game)!, "Repulsion", [], CATEGORIES);
+      return { state, filters: () => (buildQuery(state, "securable").query.filters as any).misc_filters.filters };
+    };
+    const two = misc(text);
+    expect(two.filters()).toEqual({ gem_level: { min: 13, max: 13 }, corrupted: { option: "false" } });
+    expect(two.state.props.find((p) => p.key === "gemSockets")).toMatchObject({ value: 2, enabled: false });
+    applyMode(two.state, "broad");
+    expect(two.filters().gem_level).toEqual({ min: 13, max: 13 });
+    expect(misc(text.replace("G G ", "G G G G ")).filters().gem_sockets).toEqual({ min: 4 });
+    // PoE1 gems keep "this level or higher".
+    expect(misc(text, "poe1").filters().gem_level).toEqual({ min: 13 });
+  });
+
   it("Wombgifts are searched by their exact item level, with an editable min and max", () => {
     const text = `Item Class: Wombgifts\nRarity: Currency\nBanded Wombgift\n--------\nItem Level: 65\nRequires 846 Hiveblood\n--------\nCan grow into a Belt on the Genesis Tree\n`;
     const state = createSearchState(parseItemText(text, "poe2")!, "Banded Wombgift", [], CATEGORIES);
@@ -823,6 +839,23 @@ describe("poe.ninja", () => {
     const rates = await loadRates(get, "poe1", "LeagueA", new Map([["Divine Orb", "divine"]]));
     expect(rates.get("divine")).toBe(195);
     expect(rates.get("chaos")).toBe(1);
+  });
+
+  it("prices PoE2 lineage gems from poe.ninja, asking only for their page", async () => {
+    const asked: string[] = [];
+    const get: Getter = async <T,>(url: string) => {
+      asked.push(url);
+      if (!url.includes("type=LineageSupportGems") || url.includes("/details")) throw new Error("404");
+      return {
+        core: { primary: "divine", rates: { exalted: 380 } },
+        lines: [{ id: "uruks-smelting", primaryValue: 0.03354, volumePrimaryValue: 19.17 }],
+        items: [{ id: "uruks-smelting", name: "Uruk's Smelting" }],
+      } as T;
+    };
+    const gem = (name: string) => parseItemText(`Item Class: Support Gems\nRarity: Gem\n${name}\n--------\nSupport, Lineage\n--------\nRequires: Level 65\n`, "poe2")!;
+    expect(await ninjaExchangePrice(get, "poe2", "LeagueLineage", gem("Uruk's Smelting"))).toMatchObject({ value: 0.03354, source: "poe.ninja LineageSupportGems" });
+    expect(await ninjaExchangePrice(get, "poe2", "LeagueLineage", gem("Rapid Attacks I"))).toBeUndefined();
+    expect(asked.every((u) => u.includes("type=LineageSupportGems"))).toBe(true);
   });
 
   it("converts poe.ninja's PoE2 exalted-based values to divines", async () => {
